@@ -463,7 +463,7 @@ const statusEl = document.getElementById('status');
 let ws;
 function connectWs() {
   if (location.protocol === 'file:') { statusEl.textContent = 'Відкрито як файл — лише симуляція'; return; }
-  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${location.search}`);
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.type === 'event') handle(m.ev);

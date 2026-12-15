@@ -525,6 +525,7 @@
             },
             live: {
                 server: '127.0.0.1:8787',
+                key: '',
                 duration: 60,
                 rounds: 5,
                 source: 'catalog',
@@ -669,6 +670,7 @@
                 }
                 if (raw.live && typeof raw.live === 'object') {
                     if (typeof raw.live.server === 'string') def.live.server = raw.live.server.slice(0, 200);
+                    if (typeof raw.live.key === 'string') def.live.key = raw.live.key.slice(0, 200);
                     var liveDur = parseInt(raw.live.duration, 10);
                     if ([30, 60, 90, 120, 180].indexOf(liveDur) !== -1) def.live.duration = liveDur;
                     var liveRounds = parseInt(raw.live.rounds, 10);
@@ -4647,13 +4649,24 @@
         }
 
         // ---------- WebSocket-сервер событий ----------
-        function liveServerUrl() {
+        // «127.0.0.1:8787» → ws://…/ws ; «my-app.onrender.com» або https://… → wss://…/ws (хмара)
+        function liveServerBase() {
             var s = String(state.live.server || '').trim();
             if (!s) return '';
-            if (!/^wss?:\/\//i.test(s)) s = 'ws://' + s.replace(/^https?:\/\//i, '');
-            s = s.replace(/^http/i, 'ws');
-            if (!/\/ws\/?$/.test(s)) s = s.replace(/\/+$/, '') + '/ws';
-            return s;
+            var secure;
+            if (/^(wss|https):\/\//i.test(s)) secure = true;
+            else if (/^(ws|http):\/\//i.test(s)) secure = false;
+            else {
+                var host = s.split('/')[0].split(':')[0].toLowerCase();
+                secure = !(host === 'localhost' || /^\d+\.\d+\.\d+\.\d+$/.test(host) || /\.local$/.test(host));
+            }
+            s = s.replace(/^(wss?|https?):\/\//i, '').replace(/\/+$/, '').replace(/\/ws$/, '');
+            return (secure ? 'wss://' : 'ws://') + s;
+        }
+        function liveServerUrl() {
+            var b = liveServerBase();
+            if (!b) return '';
+            return b + '/ws' + (state.live.key ? '?key=' + encodeURIComponent(state.live.key) : '');
         }
         function liveSetConn(st, text) {
             live.wsState = st; live.wsText = text;
@@ -4669,13 +4682,14 @@
             var ws;
             try { ws = new WebSocket(url); } catch (e) { liveSetConn('error', 'Неверный адрес сервера'); return; }
             live.ws = ws;
-            liveSetConn('connecting', 'Подключаюсь к серверу ' + url.replace(/^wss?:\/\//, '').replace(/\/ws$/, '') + '…');
+            liveSetConn('connecting', 'Подключаюсь к серверу ' + liveServerBase().replace(/^wss?:\/\//, '') + '…');
             ws.onopen = function () { if (live.ws === ws) liveSetConn('server', 'Сервер подключён, ждём TikTok…'); };
             ws.onmessage = function (e) {
                 if (live.ws !== ws) return;
                 var m; try { m = JSON.parse(e.data); } catch (err) { return; }
                 if (!m) return;
                 if (m.type === 'event' && m.ev) liveHandle(m.ev);
+                else if (m.type === 'auth') { live.trusted = !!m.trusted; if (m.needKey && !m.trusted) showToast('Сервер подключён без ключа доступа: игра работает, но итоги раундов в Telegram не отправляются.'); }
                 else if (m.type === 'status') liveSetConn(m.state === 'live' ? 'live' : (m.state === 'error' ? 'error' : 'server'), 'TikTok: ' + (m.text || ''));
                 else if (m.type === 'command' && typeof m.cmd === 'string' && m.cmd.indexOf('kino:') === 0) liveCommand(m.cmd.slice(5));
             };
@@ -5312,6 +5326,13 @@
                     cfg.server = val; StorageManager.save(state); liveDisconnect(); liveConnect(); renderLive('server');
                 });
             });
+            var keyChip = $('<div class="ck-chip selector" data-lbkey="key">🔑 Ключ доступа: ' + (cfg.key ? 'задан' : 'нет') + '</div>');
+            keyChip.on('hover:enter', function () {
+                promptEditField('Ключ доступа к серверу (пароль бота)', '', function (val) {
+                    cfg.key = val; StorageManager.save(state); liveDisconnect(); liveConnect(); renderLive('key');
+                });
+            });
+            srvGroup.find('.ck-chips').append(keyChip);
             var reChip = $('<div class="ck-chip selector" data-lbkey="reconnect">↻ Переподключить</div>');
             reChip.on('hover:enter', function () { liveDisconnect(); liveConnect(); });
             srvGroup.find('.ck-chips').append(srvChip).append(reChip);
@@ -5338,9 +5359,9 @@
             resetFans.on('hover:enter', function () { live.fans = {}; liveFansSave(); live.dirty = true; showToast('XP фанатов сброшен.'); });
             setup.append($('<div class="ck-actions"></div>').append(resetFans));
             setup.append(
-                '<div class="ck-lb-help">Чтобы голоса из TikTok попадали в игру, на компьютере стримера должен работать сервер <b>Cinema King LIVE</b>: скачайте папку <b>live-server</b> из репозитория ' +
-                '<b>github.com/fikus-sup4ik/CINEMA_KING.io</b>, запустите <b>start.bat</b> и укажите свой ник TikTok на странице http://localhost:8787. ' +
-                'Если Lampa открыта на другом устройстве, впишите здесь IP компьютера с сервером, например 192.168.0.10:8787. Без сервера работает только симуляция.</div>'
+                '<div class="ck-lb-help">Голоса из TikTok приходят через сервер <b>Cinema King LIVE</b>. Облачный сервер: впишите его адрес (например <b>cinema-king-live.onrender.com</b>) и ключ доступа — пароль вашего Telegram-бота. ' +
+                'Сервер на своём компьютере: <b>127.0.0.1:8787</b> (папка <b>live-server</b> из <b>github.com/fikus-sup4ik/CINEMA_KING.io</b>, файл <b>start.bat</b>). ' +
+                'TikTok-аккаунт и раунды удобно выбирать в Telegram-боте. Без сервера работает только симуляция.</div>'
             );
             view.append(setup);
 

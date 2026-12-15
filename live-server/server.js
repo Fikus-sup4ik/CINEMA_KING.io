@@ -16,12 +16,33 @@ const CONFIG_FILE = path.join(__dirname, 'config.json');
 
 let config = { username: '', source: 'tiktok', eulerApiKey: '' };
 try { config = { ...config, ...JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) }; } catch {}
-const saveConfig = () => fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2));
+const saveConfig = () => { try { fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2)); } catch (e) { console.error('config.json:', e.message); } };
+
+// Налаштування зі змінних середовища (для хмари: Render, Railway, VPS)
+const ENV = process.env;
+if (ENV.TIKTOK_USERNAME && !config.username) config.username = ENV.TIKTOK_USERNAME.replace(/^@/, '').trim();
+if (ENV.EULER_API_KEY) config.eulerApiKey = ENV.EULER_API_KEY.trim();
+if (ENV.TMDB_KEY && !config.tmdbKey) config.tmdbKey = ENV.TMDB_KEY.trim();
+if (ENV.TELEGRAM_TOKEN) {
+  config.telegram = config.telegram || {};
+  if (config.telegram.token !== ENV.TELEGRAM_TOKEN.trim()) { config.telegram.token = ENV.TELEGRAM_TOKEN.trim(); config.telegram.allowed = []; }
+}
+if (ENV.BOT_PASSWORD) { config.telegram = config.telegram || {}; config.telegram.password = ENV.BOT_PASSWORD; }
+// Ключ доступу до керування (/ws?key=...). Без ключа клієнт лише отримує події гри.
+const ACCESS_KEY = String(ENV.ACCESS_KEY || ENV.BOT_PASSWORD || config.accessKey || '');
+const PUBLIC_URL = String(ENV.PUBLIC_URL || ENV.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
+function keyOk(k) {
+  if (!ACCESS_KEY) return true;
+  const a = Buffer.from(String(k || '')), b = Buffer.from(ACCESS_KEY);
+  return a.length === b.length && require('crypto').timingSafeEqual(a, b);
+}
 
 // ---------- HTTP ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
 const server = http.createServer((req, res) => {
   let url = decodeURIComponent(req.url.split('?')[0]);
+  if (url === '/health') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
+  if (bot && bot.webhookPath && url === bot.webhookPath && req.method === 'POST') return bot.handleWebhook(req, res);
   if (url === '/') url = '/control.html';
   const file = path.normalize(path.join(PUBLIC, url));
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
@@ -49,13 +70,18 @@ function setStatus(state, text) {
 function emitGame(ev) { broadcast({ type: 'event', ev }); }
 let bot = null;
 
-wss.on('connection', ws => {
+wss.on('connection', (ws, req) => {
+  let trusted = false;
+  try { trusted = keyOk(new URL(req.url, 'http://x').searchParams.get('key')); } catch {}
+  ws.send(JSON.stringify({ type: 'auth', trusted, needKey: !!ACCESS_KEY }));
   ws.send(JSON.stringify({ type: 'status', ...status }));
   ws.send(JSON.stringify({ type: 'config', config: { username: config.username, source: config.source, hasKey: !!config.eulerApiKey, hasTmdb: !!config.tmdbKey } }));
   ws.send(JSON.stringify({ type: 'tmdbStatus', ...tmdbState }));
   if (config.kino) ws.send(JSON.stringify({ type: 'kinoConfig', kino: config.kino }));
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch { return; }
+    if (m.type === 'ping') return;
+    if (!trusted) return; // без ключа — лише перегляд
     if (m.type === 'connect') {
       config.username = cleanUsername(m.username || config.username);
       config.source = m.source === 'tikfinity' ? 'tikfinity' : 'tiktok';
@@ -333,7 +359,7 @@ server.listen(PORT, () => {
   if (config.username || config.source === 'tikfinity') connect();
   if (config.tmdbKey) testTmdb().then(resolveKino);
   bot = startTelegram({
-    config, saveConfig,
+    config, saveConfig, publicUrl: PUBLIC_URL,
     getStatus: () => status,
     clientsCount: () => [...wss.clients].filter(c => c.readyState === WebSocket.OPEN).length,
     connect: nick => { config.username = cleanUsername(nick); config.source = 'tiktok'; saveConfig(); connect(); },
@@ -342,4 +368,10 @@ server.listen(PORT, () => {
     simulate: ev => emitGame({ ...ev, simulated: true }),
   });
   if (bot) console.log('Telegram-бот: керування з телефону (доступ за паролем)\n');
+  if (ACCESS_KEY) console.log('Керування захищене ключем (ACCESS_KEY / пароль бота)');
+  // Безкоштовні хмари «засинають» без вхідних запитів: поки йде ефір або відкрита гра — будимо себе
+  if (PUBLIC_URL) setInterval(() => {
+    const busy = status.state === 'live' || status.state === 'connecting' || wss.clients.size > 0;
+    if (busy) fetch(PUBLIC_URL + '/health').catch(() => {});
+  }, 10 * 60 * 1000);
 });
