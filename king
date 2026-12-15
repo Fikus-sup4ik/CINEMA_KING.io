@@ -7,7 +7,7 @@
 
     var PLUGIN_ID = 'cinema_king';
     var STORAGE_KEY = 'cinema_king_state_v2';
-    var STYLE_ID = 'cinema-king-styles-responsive-v18';
+    var STYLE_ID = 'cinema-king-styles-responsive-v19';
 
     // Постоянные реквизиты автора и встроенные PNG-ресурсы оригинальных QR-кодов
     var AUTHOR_CARD_NUMBER = '4441111054843507';
@@ -523,6 +523,14 @@
                 bestScore: 0,
                 gamesPlayed: 0
             },
+            live: {
+                server: '127.0.0.1:8787',
+                duration: 60,
+                rounds: 5,
+                source: 'catalog',
+                autoNext: true,
+                streamMode: false
+            },
             signature: {
                 enabled: true,
                 text: 'При підтримці ANDRPROD'
@@ -658,6 +666,16 @@
                 if (raw.quiz && typeof raw.quiz === 'object') {
                     def.quiz.bestScore = Math.max(0, parseInt(raw.quiz.bestScore, 10) || 0);
                     def.quiz.gamesPlayed = Math.max(0, parseInt(raw.quiz.gamesPlayed, 10) || 0);
+                }
+                if (raw.live && typeof raw.live === 'object') {
+                    if (typeof raw.live.server === 'string') def.live.server = raw.live.server.slice(0, 200);
+                    var liveDur = parseInt(raw.live.duration, 10);
+                    if ([30, 60, 90, 120, 180].indexOf(liveDur) !== -1) def.live.duration = liveDur;
+                    var liveRounds = parseInt(raw.live.rounds, 10);
+                    if ([3, 5, 7, 10].indexOf(liveRounds) !== -1) def.live.rounds = liveRounds;
+                    if (['catalog', 'winners'].indexOf(raw.live.source) !== -1) def.live.source = raw.live.source;
+                    if (raw.live.autoNext !== undefined) def.live.autoNext = !!raw.live.autoNext;
+                    def.live.streamMode = !!raw.live.streamMode;
                 }
                 if (raw.signature && typeof raw.signature === 'object') {
                     if (raw.signature.enabled !== undefined) def.signature.enabled = !!raw.signature.enabled;
@@ -1710,6 +1728,136 @@
 
             '.ck-lite-motion .ck-view, .ck-lite-motion .ck-card--enter-left, .ck-lite-motion .ck-card--enter-right, .ck-lite-motion .ck-item-card, .ck-lite-motion .ck-rl-result-modal, .ck-lite-motion .ck-spinner { animation: none !important; }' +
             '.ck-lite-motion .ck-bg-layer, .ck-lite-motion .ck-card, .ck-lite-motion .ck-btn, .ck-lite-motion .ck-tab, .ck-lite-motion .ck-bar-fill { transition: none !important; }' +
+            /* Кинобитва LIVE */
+            '.ck-lb .ck-arena-title { display: flex; align-items: center; gap: 0.55em; }' +
+            '.ck-lb-live-dot { width: 0.62em; height: 0.62em; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 0 rgba(239,68,68,0.6); animation: ckLbPulse 1.6s ease-out infinite; flex-shrink: 0; }' +
+            '@keyframes ckLbPulse { 0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.6); } 70% { box-shadow: 0 0 0 0.6em rgba(239,68,68,0); } 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); } }' +
+            '.ck-lb-conn { display: inline-flex; align-items: center; gap: 0.5em; padding: 0.32em 0.8em; border-radius: 999px; background: rgba(15,23,42,0.8); border: 1px solid rgba(148,163,184,0.2); font-size: 0.82em; font-weight: 600; color: #cbd5e1; max-width: 100%; }' +
+            '.ck-lb-conn-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }' +
+            '.ck-lb-conn-dot { width: 0.55em; height: 0.55em; border-radius: 50%; background: #64748b; flex-shrink: 0; }' +
+            '.ck-lb-conn[data-state="connecting"] .ck-lb-conn-dot, .ck-lb-conn[data-state="server"] .ck-lb-conn-dot { background: #f59e0b; }' +
+            '.ck-lb-conn[data-state="live"] { border-color: rgba(52,211,153,0.45); color: #a7f3d0; }' +
+            '.ck-lb-conn[data-state="live"] .ck-lb-conn-dot { background: #34d399; }' +
+            '.ck-lb-conn[data-state="error"] { border-color: rgba(248,113,113,0.4); color: #fecaca; }' +
+            '.ck-lb-conn[data-state="error"] .ck-lb-conn-dot { background: #ef4444; }' +
+            '.ck-lb-arena { position: relative; display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: clamp(0.8em, 2vw, 2em); align-items: start; padding: clamp(0.9em, 1.6vw, 1.4em); border-radius: 1em; background: rgba(10,14,22,0.78); border: 1px solid rgba(148,163,184,0.14); overflow: hidden; }' +
+            '.ck-lb-side { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; transition: transform 0.3s ease; }' +
+            '.ck-lb-poster { position: relative; width: min(100%, clamp(9em, 25vh, 17em)); aspect-ratio: 2 / 3; border-radius: 0.85em; overflow: hidden; background: #111827; border: 2px solid rgba(148,163,184,0.18); box-shadow: 0 1em 2.4em rgba(0,0,0,0.45); transition: border-color 0.3s ease, box-shadow 0.3s ease; }' +
+            '.ck-lb-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }' +
+            '.ck-lb-side--A .ck-lb-poster { border-color: rgba(59,130,246,0.5); }' +
+            '.ck-lb-side--B .ck-lb-poster { border-color: rgba(244,63,94,0.5); }' +
+            '.ck-lb-side.is-lead .ck-lb-poster { box-shadow: 0 0 0 3px #fbbf24, 0 0 2.4em rgba(251,191,36,0.4), 0 1em 2.4em rgba(0,0,0,0.45); border-color: #fbbf24; }' +
+            '.ck-lb-poster.is-bump { animation: ckLbBump 0.35s ease; }' +
+            '@keyframes ckLbBump { 0% { transform: scale(1); } 40% { transform: scale(1.045); } 100% { transform: scale(1); } }' +
+            '.ck-lb-letter { position: absolute; left: 0.45em; top: 0.45em; z-index: 2; width: 1.9em; height: 1.9em; border-radius: 0.55em; display: flex; align-items: center; justify-content: center; font-size: clamp(1.1em, 1.6vw, 1.5em); font-weight: 900; color: #fff; box-shadow: 0 0.3em 0.8em rgba(0,0,0,0.45); }' +
+            '.ck-lb-side--A .ck-lb-letter { background: #2563eb; }' +
+            '.ck-lb-side--B .ck-lb-letter { background: #e11d48; }' +
+            '.ck-lb-boost { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 0.45em; text-align: center; font-weight: 900; font-size: 0.9em; letter-spacing: 0.04em; color: #111827; background: linear-gradient(90deg, #fbbf24, #f59e0b); transform: translateY(100%); transition: transform 0.3s ease; }' +
+            '.ck-lb-side.is-boosted .ck-lb-boost { transform: translateY(0); }' +
+            '.ck-lb-float { position: absolute; z-index: 3; pointer-events: none; font-size: clamp(1.2em, 1.8vw, 1.7em); font-weight: 900; color: #fbbf24; text-shadow: 0 0.12em 0.4em rgba(0,0,0,0.85); animation: ckLbFloat 1.25s ease-out forwards; }' +
+            '@keyframes ckLbFloat { 0% { opacity: 0; transform: translateY(0.4em) scale(0.7); } 20% { opacity: 1; transform: translateY(0) scale(1.1); } 100% { opacity: 0; transform: translateY(-2.6em) scale(1); } }' +
+            '.ck-lb-name { margin-top: 0.7em; max-width: 100%; text-align: center; font-size: clamp(1.05em, 1.5vw, 1.35em); font-weight: 800; color: #fff; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }' +
+            '.ck-lb-meta { justify-content: center; margin: 0.35em 0 0.2em; }' +
+            '.ck-lb-score { display: flex; align-items: baseline; gap: 0.6em; margin-top: 0.2em; }' +
+            '.ck-lb-points { font-size: clamp(1.9em, 3vw, 2.8em); font-weight: 900; color: #fff; line-height: 1; font-variant-numeric: tabular-nums; }' +
+            '.ck-lb-points.is-tick { animation: ckLbTick 0.3s ease; }' +
+            '@keyframes ckLbTick { 0% { transform: scale(1); } 45% { transform: scale(1.16); color: #fbbf24; } 100% { transform: scale(1); } }' +
+            '.ck-lb-votes { font-size: 0.86em; font-weight: 700; color: #94a3b8; }' +
+            '.ck-lb-energy { position: relative; width: min(100%, 17em); height: 1.45em; margin-top: 0.55em; border-radius: 999px; background: rgba(30,41,59,0.9); overflow: hidden; border: 1px solid rgba(148,163,184,0.16); }' +
+            '.ck-lb-energy-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #f43f5e, #fb7185); transition: width 0.25s ease; }' +
+            '.ck-lb-energy-t { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; height: 100%; font-size: 0.74em; font-weight: 800; color: #fff; letter-spacing: 0.03em; }' +
+            '.ck-lb-crowd { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.3em; min-height: 2.4em; margin-top: 0.6em; }' +
+            '.ck-lb-av { position: relative; width: 2.3em; height: 2.3em; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; font-size: 0.95em; background-size: cover; background-position: center; border: 2px solid rgba(255,255,255,0.85); }' +
+            '.ck-lb-av.is-pop { animation: ckLbPop 0.35s ease; }' +
+            '.ck-lb-av.is-mvp { width: 2.8em; height: 2.8em; border-color: #fbbf24; }' +
+            '@keyframes ckLbPop { 0% { transform: scale(0); } 70% { transform: scale(1.18); } 100% { transform: scale(1); } }' +
+            '.ck-lb-av-badge { position: absolute; right: -0.35em; bottom: -0.3em; font-size: 0.72em; line-height: 1; }' +
+            '.ck-lb-center { display: flex; flex-direction: column; align-items: center; gap: 0.75em; padding-top: clamp(2em, 8vh, 5em); min-width: 7.5em; }' +
+            '.ck-lb-clock { position: relative; width: clamp(5em, 10vh, 7em); height: clamp(5em, 10vh, 7em); }' +
+            '.ck-lb-clock svg { width: 100%; height: 100%; transform: rotate(-90deg); }' +
+            '.ck-lb-ring-bg { fill: rgba(15,23,42,0.92); stroke: rgba(148,163,184,0.2); stroke-width: 5; }' +
+            '.ck-lb-ring { fill: none; stroke: #3b82f6; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 163.4; stroke-dashoffset: 0; transition: stroke-dashoffset 0.12s linear, stroke 0.3s ease; }' +
+            '.ck-lb-timer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font-size: clamp(1.5em, 2.6vh, 2em); font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; }' +
+            '.ck-lb-clock.is-hot .ck-lb-ring { stroke: #ef4444; }' +
+            '.ck-lb-clock.is-hot { animation: ckLbHot 0.8s ease-in-out infinite; }' +
+            '@keyframes ckLbHot { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }' +
+            '.ck-lb-vs { width: 3.2em; height: 3.2em; border-radius: 50%; background: #111827; border: 2px solid #2563eb; display: flex; align-items: center; justify-content: center; font-weight: 900; color: #fff; letter-spacing: 0.04em; }' +
+            '.ck-lb-vs.is-flash { animation: ckLbFlash 0.6s ease; }' +
+            '@keyframes ckLbFlash { 0% { transform: scale(1); background: #111827; } 40% { transform: scale(1.3); background: #fbbf24; color: #111827; } 100% { transform: scale(1); background: #111827; } }' +
+            '.ck-lb-ask { text-align: center; font-size: 0.9em; font-weight: 700; color: #94a3b8; line-height: 1.35; }' +
+            '.ck-lb-ask b { color: #fff; font-size: 1.2em; }' +
+            '.ck-lb-rush { opacity: 0; transform: scale(0.8); padding: 0.4em 0.7em; border-radius: 0.5em; background: #dc2626; color: #fff; font-size: 0.78em; font-weight: 900; text-align: center; transition: opacity 0.25s ease, transform 0.25s ease; }' +
+            '.ck-lb-rush.is-visible { opacity: 1; transform: scale(1); }' +
+            '.ck-lb-fx { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; }' +
+            '.ck-lb-banner { position: absolute; left: 50%; top: 1em; z-index: 7; transform: translate(-50%, -150%); opacity: 0; min-width: min(26em, 90%); max-width: 92%; padding: 0.75em 1.4em; border-radius: 0.85em; background: linear-gradient(135deg, rgba(37,99,235,0.97), rgba(29,78,216,0.97)); border: 1px solid rgba(147,197,253,0.5); box-shadow: 0 1em 2.6em rgba(0,0,0,0.5); text-align: center; transition: transform 0.35s cubic-bezier(0.2,0.9,0.3,1.2), opacity 0.3s ease; pointer-events: none; }' +
+            '.ck-lb-banner.is-visible { transform: translate(-50%, 0); opacity: 1; }' +
+            '.ck-lb-banner-t { font-size: clamp(1.05em, 1.6vw, 1.4em); font-weight: 900; color: #fff; }' +
+            '.ck-lb-banner-s { margin-top: 0.2em; font-size: 0.88em; font-weight: 600; color: #dbeafe; }' +
+            '.ck-lb-tug { display: flex; height: 2.1em; margin: 0.9em 0; border-radius: 999px; overflow: hidden; background: #e11d48; border: 1px solid rgba(148,163,184,0.2); font-weight: 900; font-size: 0.92em; color: #fff; }' +
+            '.ck-lb-tug-a { display: flex; align-items: center; padding-left: 0.9em; width: 50%; background: linear-gradient(90deg, #1d4ed8, #3b82f6); transition: width 0.4s ease; white-space: nowrap; }' +
+            '.ck-lb-tug-b { flex: 1; display: flex; align-items: center; justify-content: flex-end; padding-right: 0.9em; white-space: nowrap; }' +
+            '.ck-lb-lower { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 0.9em; margin-bottom: 0.9em; }' +
+            '.ck-lb-box { padding: 0.9em 1em; border-radius: 0.85em; background: rgba(15,20,30,0.88); border: 1px solid rgba(148,163,184,0.14); min-width: 0; }' +
+            '.ck-lb-box-title { font-size: 0.78em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 0.55em; }' +
+            '.ck-lb-feed { display: flex; flex-direction: column; gap: 0.3em; min-height: 7em; }' +
+            '.ck-lb-feed-item { font-size: 0.86em; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: ckSlideInLeft 0.25s ease both; }' +
+            '.ck-lb-empty { font-size: 0.84em; color: #64748b; }' +
+            '.ck-lb-fans { display: flex; flex-direction: column; gap: 0.35em; }' +
+            '.ck-lb-fan { display: flex; align-items: center; gap: 0.55em; font-size: 0.88em; }' +
+            '.ck-lb-fan .ck-lb-av { width: 1.9em; height: 1.9em; font-size: 0.8em; }' +
+            '.ck-lb-fan-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f1f5f9; font-weight: 600; }' +
+            '.ck-lb-fan-x { color: #fbbf24; font-weight: 800; }' +
+            '.ck-lb-rules { font-size: 0.84em; color: #cbd5e1; line-height: 1.6; }' +
+            '.ck-lb-rules b { color: #fff; }' +
+            '.ck-lb-controls { margin-bottom: 0.8em; }' +
+            '.ck-lb-sim { margin-bottom: 0.9em; }' +
+            '.ck-lb-setup { margin-top: 0.4em; }' +
+            '.ck-lb-help { margin-top: 1em; font-size: 0.85em; line-height: 1.55; color: #94a3b8; }' +
+            '.ck-lb-help b { color: #e2e8f0; }' +
+            '.ck-lb-arena.is-result > .ck-lb-side, .ck-lb-arena.is-result > .ck-lb-center { opacity: 0.12; filter: blur(2px); }' +
+            '.ck-lb-result { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 5; display: flex; flex-direction: column; gap: 0.9em; padding: clamp(0.9em, 1.6vw, 1.4em); background: rgba(7,10,16,0.82); overflow: hidden; animation: ckWinnerReveal 0.45s ease both; }' +
+            '.ck-lb-win { display: flex; align-items: center; gap: 1.2em; }' +
+            '.ck-lb-win-poster { position: relative; width: clamp(6em, 17vh, 10em); aspect-ratio: 2 / 3; border-radius: 0.7em; overflow: visible; flex-shrink: 0; }' +
+            '.ck-lb-win-poster img, .ck-lb-win-poster .ck-poster-fallback { width: 100%; height: 100%; object-fit: cover; border-radius: 0.7em; border: 3px solid #fbbf24; box-shadow: 0 0 2em rgba(251,191,36,0.45); display: block; }' +
+            '.ck-lb-win-crown { position: absolute; left: 50%; top: -1.5em; width: 2.6em; height: 2.6em; transform: translateX(-50%); fill: #fbbf24; stroke: #b45309; stroke-width: 1; filter: drop-shadow(0 0.2em 0.4em rgba(0,0,0,0.5)); animation: ckLbCrown 0.6s 0.3s ease both; }' +
+            '@keyframes ckLbCrown { from { opacity: 0; transform: translate(-50%, -1em) rotate(-20deg); } to { opacity: 1; transform: translate(-50%, 0) rotate(0); } }' +
+            '.ck-lb-win-label { display: inline-block; padding: 0.25em 0.7em; border-radius: 0.45em; background: #fbbf24; color: #111827; font-weight: 900; font-size: 0.82em; letter-spacing: 0.06em; }' +
+            '.ck-lb-win-title { margin-top: 0.35em; font-size: clamp(1.4em, 2.6vw, 2.3em); font-weight: 900; color: #fff; line-height: 1.1; }' +
+            '.ck-lb-win-sub { margin-top: 0.3em; font-size: 1em; font-weight: 700; color: #93c5fd; }' +
+            '.ck-lb-win-note { margin-top: 0.35em; font-size: 0.84em; color: #94a3b8; }' +
+            '.ck-lb-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9em; min-height: 0; flex: 1; }' +
+            '.ck-lb-col { padding: 0.75em 0.9em; border-radius: 0.8em; background: rgba(15,20,30,0.92); border: 1px solid rgba(148,163,184,0.16); min-width: 0; overflow: hidden; }' +
+            '.ck-lb-col.is-won { border-color: #fbbf24; box-shadow: 0 0 0 1px rgba(251,191,36,0.4); }' +
+            '.ck-lb-col-head { font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+            '.ck-lb-col-head b { display: inline-flex; width: 1.5em; height: 1.5em; border-radius: 0.35em; align-items: center; justify-content: center; margin-right: 0.3em; }' +
+            '.ck-lb-col--A .ck-lb-col-head b { background: #2563eb; }' +
+            '.ck-lb-col--B .ck-lb-col-head b { background: #e11d48; }' +
+            '.ck-lb-col-sub { font-size: 0.8em; color: #94a3b8; margin: 0.2em 0 0.5em; }' +
+            '.ck-lb-mvp { display: flex; align-items: center; gap: 0.5em; font-size: 0.86em; font-weight: 700; color: #fbbf24; margin-bottom: 0.5em; }' +
+            '.ck-lb-grid { display: flex; flex-wrap: wrap; gap: 0.45em; }' +
+            '.ck-lb-person { width: 4.2em; display: flex; flex-direction: column; align-items: center; gap: 0.2em; animation: ckLbPop 0.35s ease both; }' +
+            '.ck-lb-person-n { max-width: 100%; font-size: 0.66em; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+            '.ck-lb-more { align-self: center; font-size: 0.82em; color: #94a3b8; font-weight: 700; }' +
+            '.ck-lb-final { overflow-y: auto; }' +
+            '.ck-lb-hist { display: flex; flex-direction: column; gap: 0.4em; }' +
+            '.ck-lb-hrow { display: flex; align-items: center; gap: 0.7em; padding: 0.4em 0.6em; border-radius: 0.6em; background: rgba(15,20,30,0.9); border: 1px solid rgba(148,163,184,0.14); animation: ckCardPop 0.35s ease both; }' +
+            '.ck-lb-hrow img, .ck-lb-hmini { width: 2.2em; height: 3.3em; border-radius: 0.3em; object-fit: cover; background: #1e293b; flex-shrink: 0; }' +
+            '.ck-lb-hpair { font-size: 0.9em; font-weight: 700; color: #f1f5f9; flex: 1; min-width: 0; }' +
+            '.ck-lb-hpair i, .ck-lb-hwin i { font-style: normal; color: #64748b; font-weight: 600; }' +
+            '.ck-lb-hwin { font-size: 0.86em; font-weight: 800; color: #fbbf24; }' +
+            '.ck-lb-fanrow .ck-lb-av { width: 2em; height: 2em; font-size: 0.8em; }' +
+            '.ck-shell.is-stream .ck-lb-setup, .ck-shell.is-stream .ck-lb-rules, .ck-shell.is-stream .ck-lb-sim { display: none; }' +
+            '.ck-shell.is-stream .ck-lb-lower { grid-template-columns: 1fr 1fr; }' +
+            '.ck-shell.is-stream .ck-lb-poster { width: min(100%, clamp(9em, 22vh, 18em)); }' +
+            '.ck-shell.is-stream .ck-lb-feed-item:nth-child(n+5), .ck-shell.is-stream .ck-lb-fan:nth-child(n+5) { display: none; }' +
+            '.ck-shell.is-stream .ck-lb-arena { padding-top: 0.7em; padding-bottom: 0.7em; }' +
+            '.ck-shell.is-stream .ck-lb-lower { margin-bottom: 0.6em; }' +
+            '.ck-shell.is-stream .ck-lb-feed { min-height: 5.5em; }' +
+            '.ck-shell.is-stream .ck-signature-footer { display: none !important; }' +
+            '.ck-lite-motion .ck-lb-live-dot, .ck-lite-motion .ck-lb-clock.is-hot { animation: none !important; }' +
+            '@media (max-width: 1120px) { .ck-lb-lower { grid-template-columns: 1fr 1fr; } .ck-lb-rules { grid-column: 1 / -1; } }' +
+            '@media (max-width: 760px) { .ck-lb-arena { grid-template-columns: 1fr 1fr; } .ck-lb-center { grid-column: 1 / -1; grid-row: 1; flex-direction: row; justify-content: center; padding-top: 0; } .ck-lb-ask, .ck-lb-vs { display: none; } .ck-lb-lower { grid-template-columns: 1fr; } .ck-lb-cols { grid-template-columns: 1fr; } .ck-lb-result { position: relative; } .ck-lb-win { flex-direction: column; text-align: center; } }' +
+            '.ck-lb-final > .ck-lb-win-label, .ck-lb-hist > .ck-lb-win-label { align-self: flex-start; }' +
             '@media (prefers-reduced-motion: reduce) {' +
                 '.ck-view, .ck-card--enter-left, .ck-card--enter-right, .ck-item-card, .ck-rl-result-modal, .ck-spinner { animation: none !important; }' +
                 '.ck-bg-layer, .ck-card, .ck-btn, .ck-tab, .ck-bar-fill, .ck-toast { transition: none !important; }' +
@@ -1800,7 +1948,7 @@
         }
 
         function applyStreamClass() {
-            if (activeTab === 'roulette' && state.roulette.streamMode) {
+            if ((activeTab === 'roulette' && state.roulette.streamMode) || (activeTab === 'live' && state.live.streamMode)) {
                 shell.addClass('is-stream');
             } else {
                 shell.removeClass('is-stream');
@@ -1910,6 +2058,7 @@
 
             if (!sig || !sig.enabled || !sig.text) return;
             if (activeTab === 'roulette' && state.roulette.streamMode) return;
+            if (activeTab === 'live' && state.live.streamMode) return;
 
             var badge = $('<div class="ck-signature"><span class="ck-signature-dot"></span><span>' + esc(sig.text) + '</span></div>');
             footerSig.append(badge).show();
@@ -1922,6 +2071,7 @@
                 { id: 'koth', label: 'Царь горы' },
                 { id: 'roulette', label: 'Кино-рулетка' },
                 { id: 'quiz', label: 'Угадай кадр' },
+                { id: 'live', label: 'Кинобитва LIVE' },
                 { id: 'wizard', label: 'Подобрать под мой вкус' },
                 { id: 'recs', label: 'Рекомендации' },
                 { id: 'winners', label: 'Мои победители' },
@@ -1972,6 +2122,7 @@
 
         function switchTab(tabId) {
             stopRouletteAnimation();
+            if (activeTab === 'live' && tabId !== 'live') liveTeardown();
             activeTab = tabId;
             applyStreamClass();
             renderTopbar();
@@ -1982,6 +2133,7 @@
             else if (tabId === 'koth') renderKoth();
             else if (tabId === 'roulette') renderRoulette();
             else if (tabId === 'quiz') renderQuiz();
+            else if (tabId === 'live') renderLive();
             else if (tabId === 'wizard') renderWizard();
             else if (tabId === 'recs') renderRecs();
             else if (tabId === 'winners') renderWinners();
@@ -2042,7 +2194,12 @@
                 switchTab('wizard');
             });
 
-            hero.find('.ck-actions').append(startBtn).append(rouletteBtn).append(quizBtn).append(wizardBtn);
+            var liveBtn = $('<div class="ck-btn ck-btn--secondary selector">Кинобитва LIVE для TikTok</div>');
+            liveBtn.on('hover:enter', function () {
+                switchTab('live');
+            });
+
+            hero.find('.ck-actions').append(startBtn).append(rouletteBtn).append(quizBtn).append(liveBtn).append(wizardBtn);
 
             var kpi = $(
                 '<div class="ck-kpi-grid">' +
@@ -4329,6 +4486,889 @@
         }
 
         // ---------------------------------------------------------------------
+        // «КИНОБИТВА LIVE» — ГОЛОСОВАНИЕ ЗРИТЕЛЕЙ TIKTOK LIVE
+        // События (комментарии, лайки, подарки, репосты, подписки) приходят
+        // от локального сервера Cinema King LIVE по WebSocket.
+        // ---------------------------------------------------------------------
+
+        var LIVE_R = {
+            vote: 10, energyMax: 200, energyBonus: 100, share: 50,
+            coin: 50, coinPow: 0.6, bigGift: 99, hugeGift: 1000,
+            rushSec: 10, resultSec: 15,
+            xp: { vote: 10, like: 1, share: 25, follow: 50, superfan: 100, coin: 10, guess: 20 }
+        };
+        var LIVE_FANS_KEY = 'cinema_king_live_fans';
+        var LIVE_SIM_NAMES = ['Оля', 'Макс', 'kino_fan', 'Дима', 'Аня', 'popcorn', 'Ira_m', 'Сергей', 'nightowl', 'Катя', 'Тарас', 'cinemaholic', 'Лена', 'Влад', 'movie_cat'];
+
+        var live = {
+            ws: null, wsTimer: null, wsState: 'off', wsText: 'Сервер не подключён',
+            tick: null, pool: [], page: 1, loading: false,
+            rounds: [], idx: 0, phase: 'idle', endsAt: 0, pausedLeft: 0, resultTimer: null,
+            T: null, history: [], fans: null, lastLeader: null,
+            refs: null, parts: [], fxRaf: null, fxLast: 0,
+            bannerQ: [], bannerBusy: false, bannerTimer: null,
+            simOpen: false, feedItems: [], dirty: true, fansAt: 0, lastLeft: -1
+        };
+
+        function liveNow() { return Date.now() / 1000; }
+        function liveRnd(a, b) { return a + Math.random() * (b - a); }
+        function liveFmt(n) { n = Math.round(n); return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'K' : String(n); }
+        function liveL(s) { return s === 'A' ? 'А' : 'Б'; }
+        function liveOther(s) { return s === 'A' ? 'B' : 'A'; }
+        function livePlural(n, a, b, c) { var m = n % 10, k = n % 100; return m === 1 && k !== 11 ? a : (m >= 2 && m <= 4 && (k < 12 || k > 14) ? b : c); }
+        function liveHue(id) { var h = 2166136261, s = String(id); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul ? Math.imul(h, 16777619) >>> 0 : (h * 16777619) % 4294967296; } return h % 360; }
+        function liveLite() { return !!(state.settings.liteAnimations || isReducedMotion(state)); }
+
+        function liveFansLoad() {
+            if (live.fans) return live.fans;
+            live.fans = {};
+            try {
+                var raw = Lampa.Storage.get(LIVE_FANS_KEY, '[]');
+                var arr = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                if (Object.prototype.toString.call(arr) === '[object Array]') {
+                    for (var i = 0; i < arr.length; i++) if (arr[i] && arr[i].id) live.fans[arr[i].id] = arr[i];
+                }
+            } catch (e) {}
+            return live.fans;
+        }
+        function liveFansSorted() {
+            var f = liveFansLoad(), arr = [];
+            for (var k in f) if (f.hasOwnProperty(k)) arr.push(f[k]);
+            arr.sort(function (a, b) { return b.xp - a.xp; });
+            return arr;
+        }
+        function liveFansSave() {
+            try { Lampa.Storage.set(LIVE_FANS_KEY, JSON.stringify(liveFansSorted().slice(0, 300))); } catch (e) {}
+        }
+        function liveFan(u) {
+            var f = liveFansLoad();
+            var fan = f[u.id];
+            if (!fan) { fan = { id: u.id, name: u.name, avatar: u.avatar || '', xp: 0, fan: false, sfan: false }; f[u.id] = fan; }
+            if (u.name) fan.name = u.name;
+            if (u.avatar) fan.avatar = u.avatar;
+            return fan;
+        }
+        function liveAddXp(u, n) { liveFan(u).xp += n; live.dirty = true; }
+        function liveWeight(f) { return f && f.sfan ? 3 : (f && f.fan ? 2 : 1); }
+
+        function liveNewTeams() {
+            function t() { return { points: 0, votes: 0, energy: 0, boostUntil: 0, people: {} }; }
+            return { A: t(), B: t(), voters: {} };
+        }
+        live.T = liveNewTeams();
+
+        function liveFilm(side) {
+            var r = live.rounds[live.idx];
+            if (!r) return null;
+            return side === 'A' ? r.a : r.b;
+        }
+        function liveLeft() {
+            if (live.phase === 'voting') return Math.max(0, live.endsAt - liveNow());
+            if (live.phase === 'paused') return live.pausedLeft;
+            return 0;
+        }
+
+        // ---------- Пары фильмов ----------
+        function liveBuildRounds(onReady) {
+            var cfg = state.live;
+            var need = cfg.rounds * 2;
+
+            function finish(list) {
+                var withPoster = [];
+                for (var i = 0; i < list.length; i++) if (list[i] && list[i].poster) withPoster.push(list[i]);
+                withPoster = shuffleArray(withPoster.slice());
+                var rounds = [];
+                for (var j = 0; j + 1 < withPoster.length && rounds.length < cfg.rounds; j += 2) {
+                    rounds.push({ a: withPoster[j], b: withPoster[j + 1] });
+                }
+                live.loading = false;
+                onReady(rounds);
+            }
+
+            if (cfg.source === 'winners') {
+                var wl = [];
+                for (var w = 0; w < state.winners.length; w++) {
+                    var it = state.winners[w];
+                    if (!it.poster && it.poster_path) it.poster = CatalogService.getImageUrl(it.poster_path, 'w500');
+                    if (it.poster) wl.push(it);
+                }
+                if (wl.length >= 2) return finish(wl);
+                showToast('В «Моих победителях» мало фильмов — беру пары из каталога.');
+            }
+
+            live.loading = true;
+            var attempts = 0;
+            (function grow() {
+                if (live.pool.length >= need + 6 || attempts >= 4) return finish(live.pool.slice());
+                attempts += 1;
+                loadPoolBatch(live.pool, live.page, false, function () {
+                    live.page += 1;
+                    grow();
+                }, function () {
+                    if (live.pool.length >= 2) finish(live.pool.slice());
+                    else { live.loading = false; renderErrorState('Не удалось загрузить фильмы из каталога TMDB для «Кинобитвы LIVE».', function () { renderLive(); }); }
+                });
+            })();
+        }
+
+        function liveEnsureRounds(cb) {
+            if (live.rounds.length) return cb();
+            body.empty().append('<div class="ck-state-box"><div class="ck-spinner"></div><div style="margin-top:0.9em;color:#cbd5e1;">Подбираем пары фильмов из каталога…</div></div>');
+            liveBuildRounds(function (rounds) {
+                if (rounds.length < 1) {
+                    renderErrorState('Не хватило фильмов с постерами. Ослабьте фильтры в «Настройках» и попробуйте снова.', function () { renderLive(); });
+                    return;
+                }
+                live.rounds = rounds; live.idx = 0; live.history = []; live.phase = 'idle'; live.T = liveNewTeams();
+                cb();
+            });
+        }
+
+        function liveReplacePair() {
+            if (live.phase === 'voting' || live.phase === 'paused') { showToast('Сначала завершите текущий раунд.'); return; }
+            var used = {};
+            for (var i = 0; i < live.rounds.length; i++) { used[cardKey(live.rounds[i].a)] = true; used[cardKey(live.rounds[i].b)] = true; }
+            var fresh = [];
+            for (var j = 0; j < live.pool.length; j++) if (live.pool[j].poster && !used[cardKey(live.pool[j])]) fresh.push(live.pool[j]);
+            function apply() {
+                fresh = shuffleArray(fresh);
+                if (fresh.length < 2) { showToast('Нет новых фильмов для замены пары.'); return; }
+                live.rounds[live.idx] = { a: fresh[0], b: fresh[1] };
+                live.T = liveNewTeams();
+                if (live.phase === 'result') live.phase = 'idle';
+                renderLive('swap');
+            }
+            if (fresh.length >= 2) return apply();
+            loadPoolBatch(live.pool, live.page, false, function () {
+                live.page += 1;
+                for (var k = 0; k < live.pool.length; k++) if (live.pool[k].poster && !used[cardKey(live.pool[k])]) fresh.push(live.pool[k]);
+                apply();
+            }, function () { showToast('Ошибка сети при загрузке каталога.'); });
+        }
+
+        // ---------- WebSocket-сервер событий ----------
+        function liveServerUrl() {
+            var s = String(state.live.server || '').trim();
+            if (!s) return '';
+            if (!/^wss?:\/\//i.test(s)) s = 'ws://' + s.replace(/^https?:\/\//i, '');
+            s = s.replace(/^http/i, 'ws');
+            if (!/\/ws\/?$/.test(s)) s = s.replace(/\/+$/, '') + '/ws';
+            return s;
+        }
+        function liveSetConn(st, text) {
+            live.wsState = st; live.wsText = text;
+            if (live.refs) {
+                live.refs.conn.attr('data-state', st).find('.ck-lb-conn-text').text(text);
+            }
+        }
+        function liveConnect() {
+            clearTimeout(live.wsTimer); live.wsTimer = null;
+            if (live.ws) return;
+            var url = liveServerUrl();
+            if (!url) { liveSetConn('off', 'Адрес сервера не задан — работает только симуляция'); return; }
+            var ws;
+            try { ws = new WebSocket(url); } catch (e) { liveSetConn('error', 'Неверный адрес сервера'); return; }
+            live.ws = ws;
+            liveSetConn('connecting', 'Подключаюсь к серверу ' + url.replace(/^wss?:\/\//, '').replace(/\/ws$/, '') + '…');
+            ws.onopen = function () { if (live.ws === ws) liveSetConn('server', 'Сервер подключён, ждём TikTok…'); };
+            ws.onmessage = function (e) {
+                if (live.ws !== ws) return;
+                var m; try { m = JSON.parse(e.data); } catch (err) { return; }
+                if (!m) return;
+                if (m.type === 'event' && m.ev) liveHandle(m.ev);
+                else if (m.type === 'status') liveSetConn(m.state === 'live' ? 'live' : (m.state === 'error' ? 'error' : 'server'), 'TikTok: ' + (m.text || ''));
+                else if (m.type === 'command' && typeof m.cmd === 'string' && m.cmd.indexOf('kino:') === 0) liveCommand(m.cmd.slice(5));
+            };
+            ws.onclose = function () {
+                if (live.ws !== ws) return;
+                live.ws = null;
+                liveSetConn('error', 'Нет связи с сервером. Запустите Cinema King LIVE (start.bat). Повтор через 3 с');
+                if (activeTab === 'live') live.wsTimer = setTimeout(liveConnect, 3000);
+            };
+            ws.onerror = function () {};
+        }
+        function liveDisconnect() {
+            clearTimeout(live.wsTimer); live.wsTimer = null;
+            if (live.ws) { var w = live.ws; live.ws = null; try { w.close(); } catch (e) {} }
+        }
+
+        // ---------- Эффекты ----------
+        function liveCenterOf(el, dy) {
+            if (!live.refs || !el || !el.length) return { x: 0, y: 0 };
+            var a = live.refs.arena[0].getBoundingClientRect(), r = el[0].getBoundingClientRect();
+            return { x: r.left - a.left + r.width / 2, y: r.top - a.top + r.height * (dy === undefined ? 0.5 : dy) };
+        }
+        function liveEmit(x, y, n, type, o) {
+            if (!live.refs) return;
+            o = o || {};
+            if (liveLite()) n = Math.ceil(n / 4);
+            var colors = ['#fbbf24', '#3b82f6', '#f43f5e', '#ffffff', '#34d399', '#a78bfa'];
+            for (var i = 0; i < n; i++) {
+                var ang = o.angle !== undefined ? o.angle + liveRnd(-o.spread, o.spread) : liveRnd(0, Math.PI * 2);
+                var sp = liveRnd(o.min || 180, o.max || 600);
+                live.parts.push({ x: x + liveRnd(-(o.dx || 0), o.dx || 0), y: y + liveRnd(-(o.dy || 0), o.dy || 0), vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+                    type: type, life: liveRnd(o.lmin || 0.8, o.lmax || 1.6), age: 0, size: liveRnd(o.smin || 6, o.smax || 14), rot: liveRnd(0, 6), vr: liveRnd(-8, 8),
+                    color: o.color || colors[Math.floor(Math.random() * colors.length)], grav: o.grav === undefined ? 800 : o.grav });
+            }
+            if (live.parts.length > 900) live.parts.splice(0, live.parts.length - 900);
+            if (!live.fxRaf) { live.fxLast = 0; live.fxRaf = requestAnimationFrame(liveFxLoop); }
+        }
+        function liveFxLoop(t) {
+            live.fxRaf = null;
+            if (!live.refs) { live.parts = []; return; }
+            var cv = live.refs.fx[0];
+            var w = live.refs.arena[0].clientWidth, h = live.refs.arena[0].clientHeight;
+            if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+            var g = cv.getContext('2d');
+            var dt = live.fxLast ? Math.min(0.05, (t - live.fxLast) / 1000) : 0.016;
+            live.fxLast = t;
+            g.clearRect(0, 0, w, h);
+            for (var i = live.parts.length - 1; i >= 0; i--) {
+                var p = live.parts[i];
+                p.age += dt;
+                if (p.age >= p.life) { live.parts.splice(i, 1); continue; }
+                p.vy += p.grav * dt; p.vx *= 0.985; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+                g.globalAlpha = Math.min(1, (p.life - p.age) * 2.5);
+                g.fillStyle = p.color;
+                if (p.type === 'confetti') {
+                    g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.scale(1, Math.abs(Math.cos(p.rot * 1.7)) + 0.15);
+                    g.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2); g.restore();
+                } else if (p.type === 'star') {
+                    g.beginPath();
+                    for (var k = 0; k < 10; k++) { var a2 = k * Math.PI / 5 - Math.PI / 2, rr = k % 2 ? p.size * 0.45 : p.size; g.lineTo(p.x + Math.cos(a2) * rr, p.y + Math.sin(a2) * rr); }
+                    g.closePath(); g.fill();
+                } else if (p.type === 'heart') {
+                    var r = p.size; g.beginPath(); g.moveTo(p.x, p.y + r * 0.7);
+                    g.bezierCurveTo(p.x - r * 1.3, p.y - r * 0.2, p.x - r * 0.5, p.y - r * 1.1, p.x, p.y - r * 0.35);
+                    g.bezierCurveTo(p.x + r * 0.5, p.y - r * 1.1, p.x + r * 1.3, p.y - r * 0.2, p.x, p.y + r * 0.7); g.fill();
+                } else { g.beginPath(); g.arc(p.x, p.y, p.size / 2, 0, Math.PI * 2); g.fill(); }
+            }
+            g.globalAlpha = 1;
+            if (live.parts.length) live.fxRaf = requestAnimationFrame(liveFxLoop);
+            else g.clearRect(0, 0, w, h);
+        }
+        function liveGiftBurst(side, power) {
+            var c = liveCenterOf(live.refs.side[side].find('.ck-lb-poster'), 0.45);
+            liveEmit(c.x, c.y, Math.round(12 + power * 40), 'star', { min: 220, max: 520 + power * 380, color: '#fbbf24', smin: 6, smax: 12 + power * 8, grav: 420, dx: 30, dy: 50 });
+            liveEmit(c.x, c.y, Math.round(10 + power * 50), 'confetti', { min: 260, max: 700 + power * 400, grav: 620, dx: 30, dy: 30 });
+        }
+        function liveCannons(sec) {
+            if (!live.refs) return;
+            var end = Date.now() + sec * 1000;
+            (function shoot() {
+                if (!live.refs) return;
+                var w = live.refs.arena[0].clientWidth, h = live.refs.arena[0].clientHeight;
+                liveEmit(20, h - 20, 20, 'confetti', { angle: -Math.PI / 2 + 0.5, spread: 0.35, min: 700, max: 1300, grav: 800, lmin: 1.4, lmax: 2.4, smin: 9, smax: 18 });
+                liveEmit(w - 20, h - 20, 20, 'confetti', { angle: -Math.PI / 2 - 0.5, spread: 0.35, min: 700, max: 1300, grav: 800, lmin: 1.4, lmax: 2.4, smin: 9, smax: 18 });
+                if (Date.now() < end) setTimeout(shoot, 160);
+            })();
+        }
+        function liveRestart(el, cls) { if (!el || !el.length) return; el.removeClass(cls); void el[0].offsetWidth; el.addClass(cls); }
+        function liveFloat(side, text) {
+            if (!live.refs) return;
+            var f = $('<div class="ck-lb-float"></div>').text(text).css({ left: (20 + Math.random() * 50) + '%', top: (15 + Math.random() * 35) + '%' });
+            live.refs.side[side].find('.ck-lb-poster').append(f);
+            setTimeout(function () { f.remove(); }, 1300);
+        }
+        function livePulse(side) { if (live.refs) liveRestart(live.refs.side[side].find('.ck-lb-poster'), 'is-bump'); }
+        function liveBanner(title, sub, ms) {
+            live.bannerQ.push({ t: title, s: sub, ms: ms || 2400 });
+            if (live.bannerQ.length > 4) live.bannerQ.shift();
+            if (!live.bannerBusy) liveShowBanner();
+        }
+        function liveShowBanner() {
+            var b = live.bannerQ.shift();
+            if (!b || !live.refs) { live.bannerBusy = false; return; }
+            live.bannerBusy = true;
+            var el = live.refs.banner;
+            el.find('.ck-lb-banner-t').text(b.t); el.find('.ck-lb-banner-s').text(b.s);
+            el.addClass('is-visible');
+            live.bannerTimer = setTimeout(function () {
+                el.removeClass('is-visible');
+                live.bannerTimer = setTimeout(liveShowBanner, 320);
+            }, live.bannerQ.length ? b.ms * 0.6 : b.ms);
+        }
+        function liveFeed(icon, text) {
+            if (!live.refs) return;
+            live.feedItems.unshift(icon + ' ' + text);
+            if (live.feedItems.length > 6) live.feedItems.length = 6;
+            var f = live.refs.feed;
+            f.find('.ck-lb-empty').remove();
+            f.prepend($('<div class="ck-lb-feed-item"></div>').text(icon + ' ' + text));
+            while (f.children().length > 6) f.children().last().remove();
+        }
+        function liveAvatar(u, cls) {
+            var f = liveFansLoad()[u.id];
+            var el = $('<div class="ck-lb-av ' + (cls || '') + '"></div>').css('background-color', 'hsl(' + liveHue(u.id) + ',65%,45%)').text(String(u.name || '?').trim().charAt(0).toUpperCase());
+            if (u.avatar) {
+                var img = new Image();
+                try { img.referrerPolicy = 'no-referrer'; } catch (e) {}
+                img.onload = function () { el.css('background-image', 'url("' + u.avatar.replace(/"/g, '%22') + '")').text(''); if (f && (f.fan || f.sfan)) el.append('<span class="ck-lb-av-badge">' + (f.sfan ? '👑' : '⭐') + '</span>'); };
+                img.src = u.avatar;
+            }
+            if (f && (f.fan || f.sfan)) el.append('<span class="ck-lb-av-badge">' + (f.sfan ? '👑' : '⭐') + '</span>');
+            return el;
+        }
+        function liveCrowd(side, u) {
+            if (!live.refs) return;
+            var box = live.refs.side[side].find('.ck-lb-crowd');
+            box.append(liveAvatar(u, 'is-pop'));
+            while (box.children().length > 7) box.children().first().remove();
+        }
+
+        // ---------- Очки ----------
+        function liveMultiplier(side) {
+            var m = 1;
+            if (live.T[side].boostUntil > liveNow()) m *= 2;
+            if (live.phase === 'voting' && liveLeft() <= LIVE_R.rushSec) m *= 2;
+            return m;
+        }
+        function liveSideOf(u) {
+            var v = live.T.voters[u.id];
+            if (v) return { side: v.side, voted: true };
+            return { side: live.T.A.points <= live.T.B.points ? 'A' : 'B', voted: false };
+        }
+        function liveAddPoints(side, base, u, voted) {
+            var pts = Math.round(base * liveMultiplier(side));
+            var t = live.T[side];
+            t.points += pts;
+            if (u) {
+                var p = t.people[u.id] || { user: u, contrib: 0, voted: false };
+                p.contrib += pts; p.user = u; if (voted) p.voted = true;
+                t.people[u.id] = p;
+            }
+            liveFloat(side, '+' + liveFmt(pts));
+            if (live.refs) liveRestart(live.refs.side[side].find('.ck-lb-points'), 'is-tick');
+            var lead = live.T.A.points === live.T.B.points ? null : (live.T.A.points > live.T.B.points ? 'A' : 'B');
+            if (lead && lead !== live.lastLeader) {
+                if (live.lastLeader && live.refs) liveRestart(live.refs.vs, 'is-flash');
+                live.lastLeader = lead;
+            }
+            live.dirty = true;
+            return pts;
+        }
+        function liveGiftPoints(g) { return Math.round(LIVE_R.coin * Math.pow(Math.max(1, g.diamonds || 1), LIVE_R.coinPow)) * Math.max(1, g.count || 1); }
+        function liveNorm(s) { return String(s || '').toLowerCase().replace(/ё/g, 'е'); }
+        function liveParseVote(text) {
+            var s = String(text || '').toUpperCase();
+            var tokens = s.split(/[^A-ZА-ЯЁЇІЄҐ0-9]+/);
+            var isA = false, isB = false;
+            for (var i = 0; i < tokens.length; i++) {
+                if (tokens[i] === 'A' || tokens[i] === 'А' || tokens[i] === '1') isA = true;
+                if (tokens[i] === 'B' || tokens[i] === 'Б' || tokens[i] === '2') isB = true;
+            }
+            if (isA !== isB) return isA ? 'A' : 'B';
+            var fa = liveFilm('A'), fb = liveFilm('B'), low = liveNorm(text);
+            if (fa && fb) {
+                var ta = liveNorm(fa.title), tb = liveNorm(fb.title);
+                var ha = ta.length >= 4 && low.indexOf(ta) !== -1, hb = tb.length >= 4 && low.indexOf(tb) !== -1;
+                if (ha !== hb) return ha ? 'A' : 'B';
+            }
+            return null;
+        }
+        function liveCastVote(u, side) {
+            var f = liveFan(u), w = liveWeight(f);
+            var prev = live.T.voters[u.id];
+            if (prev && prev.side === side) return;
+            if (prev) {
+                var pt = live.T[prev.side];
+                pt.points = Math.max(0, pt.points - prev.pts); pt.votes -= 1;
+                var pp = pt.people[u.id];
+                if (pp) { pp.contrib = Math.max(0, pp.contrib - prev.pts); pp.voted = false; if (!pp.contrib) delete pt.people[u.id]; }
+                liveFeed('🔄', u.name + ' передумал: теперь за ' + liveL(side));
+            } else liveAddXp(u, LIVE_R.xp.vote);
+            var pts = liveAddPoints(side, LIVE_R.vote * w, u, true);
+            live.T.voters[u.id] = { side: side, pts: pts };
+            live.T[side].votes += 1;
+            liveCrowd(side, u); livePulse(side);
+        }
+        function liveUpgradeVote(u) {
+            var v = live.T.voters[u.id];
+            if (!v || live.phase !== 'voting') return;
+            var target = LIVE_R.vote * liveWeight(liveFansLoad()[u.id]);
+            if (target > v.pts) v.pts += liveAddPoints(v.side, target - v.pts, u, true);
+        }
+        function liveTitle(side) { var f = liveFilm(side); return f ? f.title : '—'; }
+
+        function liveHandle(ev) {
+            if (!ev || !ev.kind) return;
+            var u = ev.user || { id: 'viewer', name: 'Зритель' };
+            if (!u.id) u.id = u.name || 'viewer';
+            var active = live.phase === 'voting';
+            var side, sv, pts, c;
+            switch (ev.kind) {
+                case 'comment':
+                    if (!active) return;
+                    side = liveParseVote(ev.text);
+                    if (side) liveCastVote(u, side);
+                    break;
+                case 'like':
+                    var n = Math.max(1, ev.count | 0);
+                    liveAddXp(u, Math.min(n, 50) * LIVE_R.xp.like);
+                    if (!active) return;
+                    sv = liveSideOf(u);
+                    var t = live.T[sv.side];
+                    t.energy += n;
+                    if (live.refs) {
+                        c = liveCenterOf(live.refs.side[sv.side].find('.ck-lb-energy'), 0.5);
+                        liveEmit(c.x + liveRnd(-60, 60), c.y, Math.min(5, 1 + (n / 8 | 0)), 'heart', { angle: -Math.PI / 2, spread: 0.5, min: 180, max: 360, grav: -60, color: '#f43f5e', smin: 8, smax: 14, lmin: 0.7, lmax: 1.2 });
+                    }
+                    while (t.energy >= LIVE_R.energyMax) {
+                        t.energy -= LIVE_R.energyMax;
+                        liveAddPoints(sv.side, LIVE_R.energyBonus, u, false);
+                        liveGiftBurst(sv.side, 0.4);
+                        liveBanner('⚡ КИНОЗАРЯД: ' + liveTitle(sv.side), LIVE_R.energyMax + ' лайков — +' + LIVE_R.energyBonus + ' очков команде', 1800);
+                    }
+                    live.dirty = true;
+                    break;
+                case 'gift':
+                    var g = ev.gift || {}, coins = (g.diamonds || 1) * (g.count || 1);
+                    liveAddXp(u, coins * LIVE_R.xp.coin);
+                    if (!active) { liveFeed('🎁', u.name + ': ' + (g.name || 'подарок') + ' — спасибо!'); return; }
+                    sv = liveSideOf(u);
+                    pts = liveAddPoints(sv.side, liveGiftPoints(g), u, sv.voted);
+                    var label = (g.name || 'Подарок') + (g.count > 1 ? ' ×' + g.count : '');
+                    liveGiftBurst(sv.side, Math.min(1.6, Math.log(coins + 1) / Math.LN10 / 2));
+                    livePulse(sv.side);
+                    if (coins >= LIVE_R.hugeGift) {
+                        live.T[sv.side].boostUntil = Math.max(live.T[sv.side].boostUntil, liveNow()) + 30;
+                        liveBanner('🏆 КИНОПРЕМИЯ от ' + u.name + '!', label + ': +' + liveFmt(pts) + ' и ×2 для «' + liveTitle(sv.side) + '» на 30 с', 3200);
+                        liveCannons(1.2);
+                    } else if (coins >= LIVE_R.bigGift) {
+                        live.T[sv.side].boostUntil = Math.max(live.T[sv.side].boostUntil, liveNow()) + 15;
+                        liveBanner('💎 СУПЕРБОНУС от ' + u.name, label + ': ×2 очки для «' + liveTitle(sv.side) + '» на 15 с', 2600);
+                    } else {
+                        liveFeed('🌹', u.name + ': ' + label + ' → +' + liveFmt(pts) + ' для ' + liveL(sv.side) + (sv.voted ? '' : ' (аутсайдер)'));
+                    }
+                    break;
+                case 'share':
+                    liveAddXp(u, LIVE_R.xp.share);
+                    if (!active) return;
+                    sv = liveSideOf(u);
+                    pts = liveAddPoints(sv.side, LIVE_R.share, u, sv.voted);
+                    c = liveCenterOf(live.refs ? live.refs.side[sv.side].find('.ck-lb-poster') : null, 0.5);
+                    liveEmit(c.x, c.y, 26, 'dot', { min: 260, max: 700, color: '#fbbf24', grav: 260, smin: 5, smax: 10 });
+                    livePulse(sv.side);
+                    liveBanner('↗️ РЕПОСТ ×5 от ' + u.name, '+' + pts + ' очков для «' + liveTitle(sv.side) + '»', 1900);
+                    break;
+                case 'follow':
+                    var ff = liveFan(u), was = ff.fan;
+                    ff.fan = true; liveAddXp(u, LIVE_R.xp.follow); liveFansSave();
+                    if (!was) liveBanner('⭐ ' + u.name + ' в фан-клубе!', '+' + LIVE_R.xp.follow + ' XP · теперь голос весит ×2', 2200);
+                    liveUpgradeVote(u);
+                    break;
+                case 'subscribe':
+                    var sf = liveFan(u);
+                    sf.sfan = true; sf.fan = true; liveAddXp(u, LIVE_R.xp.superfan); liveFansSave();
+                    liveBanner('👑 ' + u.name + ' — суперфан!', '+' + LIVE_R.xp.superfan + ' XP · голос весит ×3', 2400);
+                    liveUpgradeVote(u);
+                    break;
+                case 'join':
+                    if (active) liveFeed('👋', u.name + ' зашёл — пиши А или Б!');
+                    break;
+            }
+        }
+
+        // ---------- Раунды ----------
+        function liveStartRound() {
+            if (!live.rounds.length) return;
+            clearTimeout(live.resultTimer);
+            live.T = liveNewTeams();
+            live.lastLeader = null;
+            live.phase = 'voting';
+            live.endsAt = liveNow() + state.live.duration;
+            renderLive('pause');
+            liveBanner('КТО ПОБЕДИТ?', 'А: ' + liveTitle('A') + '  ·  Б: ' + liveTitle('B'), 2600);
+        }
+        function liveEndRound() {
+            if (live.phase !== 'voting' && live.phase !== 'paused') return;
+            live.phase = 'result';
+            var a = live.T.A.points, b = live.T.B.points;
+            var win = a === b ? (live.T.A.votes === live.T.B.votes ? null : (live.T.A.votes > live.T.B.votes ? 'A' : 'B')) : (a > b ? 'A' : 'B');
+            if (win) {
+                var fans = liveFansLoad();
+                for (var id in live.T.voters) if (live.T.voters.hasOwnProperty(id) && live.T.voters[id].side === win && fans[id]) fans[id].xp += LIVE_R.xp.guess;
+                TasteEngine.addDirectWinner(state, liveFilm(win));
+            }
+            liveFansSave();
+            live.history.push({ a: liveFilm('A'), b: liveFilm('B'), win: win, pa: a, pb: b });
+            live.lastWin = win;
+            renderLive('next');
+            if (win) setTimeout(function () { liveCannons(2.5); }, 700);
+            if (state.live.autoNext) {
+                var last = live.idx >= live.rounds.length - 1;
+                live.resultTimer = setTimeout(function () {
+                    if (activeTab !== 'live' || live.phase !== 'result') return;
+                    if (last) liveShowFinal(); else liveNextRound();
+                }, LIVE_R.resultSec * 1000);
+            }
+        }
+        function liveNextRound() {
+            if (live.idx < live.rounds.length - 1) { live.idx += 1; liveStartRound(); }
+            else liveShowFinal();
+        }
+        function liveShowFinal() {
+            clearTimeout(live.resultTimer);
+            live.phase = 'final';
+            renderLive('restart');
+            liveCannons(3);
+        }
+        function liveRestartGame() {
+            clearTimeout(live.resultTimer);
+            live.rounds = []; live.idx = 0; live.history = []; live.phase = 'idle'; live.T = liveNewTeams();
+            renderLive('start');
+        }
+        function liveCommand(cmd) {
+            if (cmd === 'start') {
+                if (live.phase === 'idle') liveStartRound();
+                else if (live.phase === 'paused') { live.phase = 'voting'; live.endsAt = liveNow() + live.pausedLeft; renderLive('pause'); }
+                else if (live.phase === 'result') liveNextRound();
+                else if (live.phase === 'final') liveRestartGame();
+            } else if (cmd === 'pause') {
+                if (live.phase === 'voting') { live.pausedLeft = liveLeft(); live.phase = 'paused'; renderLive('pause'); }
+                else if (live.phase === 'paused') liveCommand('start');
+            } else if (cmd === 'end') liveEndRound();
+            else if (cmd === 'restart') liveRestartGame();
+        }
+
+        // ---------- Симуляция ----------
+        function liveSimUser() {
+            var name = LIVE_SIM_NAMES[Math.floor(Math.random() * LIVE_SIM_NAMES.length)];
+            return { id: 'sim_' + name, name: name, avatar: '' };
+        }
+        function liveSim(kind) {
+            var u = liveSimUser();
+            if (kind === 'voteA') return { kind: 'comment', user: u, text: Math.random() < 0.5 ? 'А' : 'за А!' };
+            if (kind === 'voteB') return { kind: 'comment', user: u, text: Math.random() < 0.5 ? 'Б' : '2' };
+            if (kind === 'like') return { kind: 'like', user: u, count: 15 + Math.floor(Math.random() * 40) };
+            if (kind === 'gift') return { kind: 'gift', user: u, gift: { name: 'Роза', diamonds: 1, count: 1 } };
+            if (kind === 'giftBig') return { kind: 'gift', user: u, gift: { name: 'Лев', diamonds: 499, count: 1 } };
+            if (kind === 'share') return { kind: 'share', user: u };
+            if (kind === 'follow') return { kind: 'follow', user: u };
+            return { kind: 'subscribe', user: u };
+        }
+        function liveStorm() {
+            var mix = ['voteA', 'voteB', 'voteA', 'voteB', 'like', 'like', 'gift', 'share', 'follow', 'voteB', 'voteA'];
+            for (var i = 0; i < 40; i++) {
+                (function (k, d) { setTimeout(function () { if (activeTab === 'live') liveHandle(liveSim(k)); }, d); })(mix[i % mix.length], i * 130);
+            }
+        }
+
+        // ---------- Отрисовка ----------
+        function livePosterHtml(f, side) {
+            var meta = '';
+            if (f.rating) meta += '<span class="ck-rating-pill">★ ' + esc(f.rating) + '</span>';
+            if (f.year) meta += '<span>' + esc(f.year) + '</span>';
+            return '' +
+                '<div class="ck-lb-poster">' +
+                    '<div class="ck-lb-letter">' + liveL(side) + '</div>' +
+                    (f.poster ? '<img src="' + esc(f.poster) + '" alt="">' : '<div class="ck-poster-fallback">' + esc(getInitials(f.title)) + '</div>') +
+                    '<div class="ck-lb-boost">×2 БОНУС</div>' +
+                '</div>' +
+                '<div class="ck-lb-name">' + esc(f.title) + '</div>' +
+                '<div class="ck-meta-row ck-lb-meta">' + meta + '</div>';
+        }
+
+        function liveBuildSide(side) {
+            var f = liveFilm(side);
+            var el = $('<div class="ck-lb-side ck-lb-side--' + side + '"></div>');
+            el.append(livePosterHtml(f, side));
+            el.append(
+                '<div class="ck-lb-score"><span class="ck-lb-points">0</span><span class="ck-lb-votes">0 голосов</span></div>' +
+                '<div class="ck-lb-energy"><div class="ck-lb-energy-fill"></div><span class="ck-lb-energy-t">⚡ 0/' + LIVE_R.energyMax + '</span></div>' +
+                '<div class="ck-lb-crowd"></div>'
+            );
+            el.find('img').on('error', function () { $(this).replaceWith('<div class="ck-poster-fallback">' + esc(getInitials(f.title)) + '</div>'); });
+            return el;
+        }
+
+        function liveResultHtml() {
+            var win = live.lastWin;
+            var a = live.T.A.points, b = live.T.B.points, tot = (a + b) || 1;
+            var box = $('<div class="ck-lb-result"></div>');
+            if (win) {
+                var wf = liveFilm(win);
+                box.append(
+                    '<div class="ck-lb-win">' +
+                        '<div class="ck-lb-win-poster">' + (wf.poster ? '<img src="' + esc(wf.poster) + '" alt="">' : '<div class="ck-poster-fallback">' + esc(getInitials(wf.title)) + '</div>') +
+                            '<svg class="ck-lb-win-crown" viewBox="0 0 24 24"><path d="M2 18h20L20 7l-5 4-3-6-3 6-5-4-2 11z"/></svg></div>' +
+                        '<div class="ck-lb-win-info"><div class="ck-lb-win-label">ПОБЕДИТЕЛЬ ЗРИТЕЛЕЙ</div>' +
+                            '<div class="ck-lb-win-title">' + esc(wf.title) + '</div>' +
+                            '<div class="ck-lb-win-sub">' + Math.round((win === 'A' ? a : b) / tot * 100) + '% · ' + liveFmt(win === 'A' ? a : b) + ' очков против ' + liveFmt(win === 'A' ? b : a) + '</div>' +
+                            '<div class="ck-lb-win-note">Добавлен в «Мои победители» · угадавшие получают +' + LIVE_R.xp.guess + ' XP</div></div>' +
+                    '</div>'
+                );
+            } else {
+                box.append('<div class="ck-lb-win"><div class="ck-lb-win-info"><div class="ck-lb-win-label">НИЧЬЯ</div><div class="ck-lb-win-title">' + esc(liveTitle('A')) + ' = ' + esc(liveTitle('B')) + '</div><div class="ck-lb-win-sub">' + liveFmt(a) + ' : ' + liveFmt(b) + '</div></div></div>');
+            }
+            var cols = $('<div class="ck-lb-cols"></div>');
+            ['A', 'B'].forEach(function (s) {
+                var people = [];
+                for (var id in live.T[s].people) if (live.T[s].people.hasOwnProperty(id)) people.push(live.T[s].people[id]);
+                people.sort(function (x, y) { return y.contrib - x.contrib; });
+                var col = $('<div class="ck-lb-col ck-lb-col--' + s + (win === s ? ' is-won' : '') + '"></div>');
+                col.append('<div class="ck-lb-col-head"><b>' + liveL(s) + '</b> ' + esc(liveTitle(s)) + '</div>' +
+                    '<div class="ck-lb-col-sub">' + liveFmt(live.T[s].points) + ' очков · ' + live.T[s].votes + ' ' + livePlural(live.T[s].votes, 'голос', 'голоса', 'голосов') + '</div>');
+                if (people[0]) {
+                    var mvp = $('<div class="ck-lb-mvp"></div>');
+                    mvp.append(liveAvatar(people[0].user, 'is-mvp')).append($('<span></span>').text('MVP: ' + people[0].user.name + ' (+' + liveFmt(people[0].contrib) + ')'));
+                    col.append(mvp);
+                }
+                var grid = $('<div class="ck-lb-grid"></div>');
+                for (var i = 0; i < Math.min(people.length, 14); i++) {
+                    var pe = $('<div class="ck-lb-person"></div>').css('animation-delay', (0.4 + i * 0.05) + 's');
+                    pe.append(liveAvatar(people[i].user)).append($('<div class="ck-lb-person-n"></div>').text((people[i].voted ? '' : '🎁 ') + people[i].user.name));
+                    grid.append(pe);
+                }
+                if (people.length > 14) grid.append('<div class="ck-lb-more">+' + (people.length - 14) + '</div>');
+                if (!people.length) grid.append('<div class="ck-lb-more">никто не голосовал</div>');
+                col.append(grid);
+                cols.append(col);
+            });
+            box.append(cols);
+            return box;
+        }
+
+        function liveFinalHtml() {
+            var box = $('<div class="ck-lb-result ck-lb-final"><div class="ck-lb-win-label">🏆 ИТОГИ КИНОБИТВЫ</div></div>');
+            var hist = $('<div class="ck-lb-hist"></div>');
+            for (var i = 0; i < live.history.length; i++) {
+                var r = live.history[i], wf = r.win ? (r.win === 'A' ? r.a : r.b) : null;
+                hist.append('<div class="ck-lb-hrow" style="animation-delay:' + (0.2 + i * 0.12) + 's">' +
+                    (wf && wf.poster ? '<img src="' + esc(wf.poster) + '" alt="">' : '<div class="ck-lb-hmini"></div>') +
+                    '<div><div class="ck-lb-hpair">' + (i + 1) + '. ' + esc(r.a.title) + ' <i>vs</i> ' + esc(r.b.title) + '</div>' +
+                    '<div class="ck-lb-hwin">👑 ' + (wf ? esc(wf.title) : 'ничья') + ' <i>' + liveFmt(r.pa) + ' : ' + liveFmt(r.pb) + '</i></div></div></div>');
+            }
+            box.append(hist);
+            var top = liveFansSorted().slice(0, 5);
+            if (top.length) {
+                var ft = $('<div class="ck-lb-hist"><div class="ck-lb-win-label" style="font-size:1em;">⭐ ЛУЧШИЕ ФАНАТЫ</div></div>');
+                for (var j = 0; j < top.length; j++) {
+                    var row = $('<div class="ck-lb-hrow ck-lb-fanrow"></div>').css('animation-delay', (0.6 + j * 0.1) + 's');
+                    row.append(liveAvatar(top[j])).append($('<div class="ck-lb-hpair"></div>').text((j + 1) + '. ' + top[j].name)).append('<div class="ck-lb-hwin">' + liveFmt(top[j].xp) + ' XP</div>');
+                    ft.append(row);
+                }
+                box.append(ft);
+            }
+            return box;
+        }
+
+        function liveRenderTick() {
+            if (!live.refs || activeTab !== 'live') return;
+            var R = live.refs;
+            var l = liveLeft(), hot = live.phase === 'voting' && l <= LIVE_R.rushSec;
+            if (live.phase === 'voting' && l <= 0) { liveEndRound(); return; }
+            var sec = Math.ceil(l);
+            if (sec !== live.lastLeft || live.phase !== R.phaseShown) {
+                live.lastLeft = sec; R.phaseShown = live.phase;
+                var txt = live.phase === 'paused' ? '❚❚' : (live.phase === 'voting' ? (sec >= 60 ? Math.floor(sec / 60) + ':' + (sec % 60 < 10 ? '0' : '') + (sec % 60) : String(sec)) : (live.phase === 'idle' ? '▶' : '✓'));
+                R.timer.text(txt);
+                var frac = live.phase === 'voting' || live.phase === 'paused' ? l / state.live.duration : (live.phase === 'idle' ? 1 : 0);
+                R.ring.css('stroke-dashoffset', (163.4 * (1 - frac)).toFixed(1));
+                R.clock.toggleClass('is-hot', hot);
+                R.rush.toggleClass('is-visible', hot);
+            }
+            var nowS = liveNow();
+            ['A', 'B'].forEach(function (s) {
+                var on = live.T[s].boostUntil > nowS;
+                R.side[s].toggleClass('is-boosted', on);
+                if (on) R.side[s].find('.ck-lb-boost').text('×2 БОНУС ' + Math.ceil(live.T[s].boostUntil - nowS) + 'с');
+            });
+            if (!live.dirty) return;
+            live.dirty = false;
+            var a = live.T.A.points, b = live.T.B.points, tot = a + b;
+            ['A', 'B'].forEach(function (s) {
+                var t = live.T[s], el = R.side[s];
+                el.find('.ck-lb-points').text(liveFmt(t.points));
+                el.find('.ck-lb-votes').text(t.votes + ' ' + livePlural(t.votes, 'голос', 'голоса', 'голосов'));
+                el.find('.ck-lb-energy-fill').css('width', Math.min(100, t.energy / LIVE_R.energyMax * 100) + '%');
+                el.find('.ck-lb-energy-t').text('⚡ ' + t.energy + '/' + LIVE_R.energyMax);
+                el.toggleClass('is-lead', t.points > live.T[liveOther(s)].points);
+            });
+            var pa = tot ? Math.round(a / tot * 100) : 50;
+            R.tugA.css('width', Math.max(8, Math.min(92, pa)) + '%').text('А ' + pa + '%');
+            R.tugB.text((100 - pa) + '% Б');
+            if (Date.now() - live.fansAt > 800) {
+                live.fansAt = Date.now();
+                var list = R.fans.empty();
+                var top = liveFansSorted().slice(0, 5);
+                if (!top.length) list.append('<div class="ck-lb-empty">Пока пусто — первые голоса попадут сюда</div>');
+                for (var i = 0; i < top.length; i++) {
+                    var row = $('<div class="ck-lb-fan"></div>');
+                    row.append(liveAvatar(top[i])).append($('<span class="ck-lb-fan-n"></span>').text((i === 0 ? '👑 ' : (i + 1) + '. ') + top[i].name)).append('<span class="ck-lb-fan-x">' + liveFmt(top[i].xp) + '</span>');
+                    list.append(row);
+                }
+            } else live.dirty = true;
+        }
+
+        function liveTeardown() {
+            if (live.phase === 'voting') { live.pausedLeft = liveLeft(); live.phase = 'paused'; }
+            clearInterval(live.tick); live.tick = null;
+            clearTimeout(live.bannerTimer); live.bannerQ = []; live.bannerBusy = false;
+            if (live.fxRaf) { cancelAnimationFrame(live.fxRaf); live.fxRaf = null; }
+            live.parts = [];
+            live.refs = null;
+            liveDisconnect();
+        }
+
+        function renderLive(focusKey) {
+            if (!state.live) state.live = createDefaultState().live;
+            if (!live.rounds.length) {
+                if (live.loading) return;
+                liveEnsureRounds(function () { if (activeTab === 'live') renderLive(focusKey); });
+                return;
+            }
+            if (live.fxRaf) { cancelAnimationFrame(live.fxRaf); live.fxRaf = null; }
+            live.parts = [];
+            clearTimeout(live.bannerTimer); live.bannerBusy = false;
+
+            var cfg = state.live;
+            var fa = liveFilm('A'), fb = liveFilm('B');
+            updateCardBackdrop(live.lastWin && live.phase === 'result' ? liveFilm(live.lastWin) : fa);
+
+            var view = $('<div class="ck-view ck-lb"></div>');
+            var head = $(
+                '<div class="ck-arena-head">' +
+                    '<div class="ck-arena-title"><span class="ck-lb-live-dot"></span>Кинобитва LIVE · Раунд ' + (live.idx + 1) + ' из ' + live.rounds.length + '</div>' +
+                    '<div class="ck-lb-conn" data-state="' + live.wsState + '"><span class="ck-lb-conn-dot"></span><span class="ck-lb-conn-text">' + esc(live.wsText) + '</span></div>' +
+                '</div>'
+            );
+            var pct = Math.round(live.idx / live.rounds.length * 100);
+            view.append(head).append('<div class="ck-progress-track"><div class="ck-progress-fill" style="width:' + pct + '%;"></div></div>');
+
+            var arena = $('<div class="ck-lb-arena"></div>');
+            var sideA = liveBuildSide('A'), sideB = liveBuildSide('B');
+            var center = $(
+                '<div class="ck-lb-center">' +
+                    '<div class="ck-lb-clock"><svg viewBox="0 0 60 60"><circle class="ck-lb-ring-bg" cx="30" cy="30" r="26"/><circle class="ck-lb-ring" cx="30" cy="30" r="26"/></svg><div class="ck-lb-timer">▶</div></div>' +
+                    '<div class="ck-lb-vs">VS</div>' +
+                    '<div class="ck-lb-ask">Пиши в чат<br><b>А</b> или <b>Б</b></div>' +
+                    '<div class="ck-lb-rush">🔥 ФИНАЛЬНЫЙ РЫВОК ×2</div>' +
+                '</div>'
+            );
+            arena.append(sideA).append(center).append(sideB);
+            arena.append('<canvas class="ck-lb-fx"></canvas>');
+            arena.append('<div class="ck-lb-banner"><div class="ck-lb-banner-t"></div><div class="ck-lb-banner-s"></div></div>');
+            if (live.phase === 'result') arena.append(liveResultHtml());
+            if (live.phase === 'final') arena.append(liveFinalHtml());
+            view.append(arena);
+
+            view.append('<div class="ck-lb-tug"><div class="ck-lb-tug-a">А 50%</div><div class="ck-lb-tug-b">50% Б</div></div>');
+
+            var lower = $('<div class="ck-lb-lower"></div>');
+            lower.append('<div class="ck-lb-box"><div class="ck-lb-box-title">Лента событий</div><div class="ck-lb-feed"><div class="ck-lb-empty">Голоса, подарки и репосты появятся здесь</div></div></div>');
+            lower.append('<div class="ck-lb-box"><div class="ck-lb-box-title">Топ фанатов (XP)</div><div class="ck-lb-fans"></div></div>');
+            lower.append('<div class="ck-lb-box ck-lb-rules"><div class="ck-lb-box-title">Как помочь своему фильму</div>' +
+                '<div>💬 <b>А</b> / <b>Б</b> в чат — +10 очков</div><div>❤ 200 лайков — Кинозаряд +100</div><div>↗️ Репост — ×5 голоса</div>' +
+                '<div>🌹 Подарок — от +50 очков, 💎 от 99 монет — ×2 на 15 с</div><div>➕ Подписка — голос ×2, суперфан — ×3</div></div>');
+            view.append(lower);
+
+            // Управление раундом
+            var controls = $('<div class="ck-actions ck-lb-controls"></div>');
+            function addBtn(key, cls, text, fn) {
+                var b = $('<div class="ck-btn ' + cls + ' selector" data-lbkey="' + key + '">' + text + '</div>');
+                b.on('hover:enter', fn);
+                controls.append(b);
+                return b;
+            }
+            var mainText = live.phase === 'idle' ? '▶ Старт раунда' : live.phase === 'paused' ? '▶ Продолжить' : live.phase === 'result' ? (live.idx >= live.rounds.length - 1 ? '🏆 Итоги' : '⏭ Следующий раунд') : live.phase === 'final' ? '↻ Новая кинобитва' : '▶ Идёт голосование';
+            addBtn('start', 'ck-btn--primary', mainText, function () { liveCommand('start'); });
+            if (live.phase === 'voting' || live.phase === 'paused') {
+                addBtn('pause', 'ck-btn--secondary', live.phase === 'paused' ? '▶ Продолжить' : '❚❚ Пауза', function () { liveCommand('pause'); });
+                addBtn('end', 'ck-btn--secondary', '⏹ Завершить раунд', function () { liveCommand('end'); });
+            }
+            if (live.phase === 'idle' || live.phase === 'result') addBtn('swap', 'ck-btn--secondary', '🔀 Другая пара', liveReplacePair);
+            addBtn('stream', 'ck-btn--secondary', state.live.streamMode ? 'Выйти из режима стрима' : '📺 Режим для стрима', function () {
+                state.live.streamMode = !state.live.streamMode; StorageManager.save(state);
+                applyStreamClass(); renderSignature(); renderLive('stream');
+            });
+            addBtn('sim', 'ck-btn--secondary', live.simOpen ? 'Скрыть симуляцию' : '🧪 Симуляция', function () { live.simOpen = !live.simOpen; renderLive('sim'); });
+            view.append(controls);
+
+            if (live.simOpen) {
+                var sim = $('<div class="ck-chips ck-lb-sim"></div>');
+                [['voteA', '💬 Голос А'], ['voteB', '💬 Голос Б'], ['like', '❤ Лайки'], ['gift', '🌹 Роза'], ['giftBig', '🦁 Лев 499'], ['share', '↗️ Репост'], ['follow', '➕ Подписка'], ['sub', '👑 Суперфан'], ['storm', '🌪 Шторм']].forEach(function (s) {
+                    var chip = $('<div class="ck-chip selector" data-lbkey="sim_' + s[0] + '">' + s[1] + '</div>');
+                    chip.on('hover:enter', function () { if (s[0] === 'storm') liveStorm(); else liveHandle(liveSim(s[0])); });
+                    sim.append(chip);
+                });
+                view.append(sim);
+            }
+
+            // Настройки режима
+            var setup = $('<div class="ck-panel ck-lb-setup"><div class="ck-panel-title">Настройки «Кинобитвы LIVE»</div></div>');
+            var srvGroup = $('<div class="ck-setting-group"><div class="ck-setting-label">Сервер событий TikTok (Cinema King LIVE)</div><div class="ck-chips"></div></div>');
+            var srvChip = $('<div class="ck-chip selector" data-lbkey="server">🔌 ' + esc(cfg.server || 'не задан') + '</div>');
+            srvChip.on('hover:enter', function () {
+                promptEditField('Адрес сервера (например 127.0.0.1:8787)', cfg.server, function (val) {
+                    cfg.server = val; StorageManager.save(state); liveDisconnect(); liveConnect(); renderLive('server');
+                });
+            });
+            var reChip = $('<div class="ck-chip selector" data-lbkey="reconnect">↻ Переподключить</div>');
+            reChip.on('hover:enter', function () { liveDisconnect(); liveConnect(); });
+            srvGroup.find('.ck-chips').append(srvChip).append(reChip);
+            setup.append(srvGroup);
+
+            function chipGroup(label, opts, cur, onPick, key) {
+                var grp = $('<div class="ck-setting-group"><div class="ck-setting-label">' + label + '</div><div class="ck-chips"></div></div>');
+                opts.forEach(function (o) {
+                    var chip = $('<div class="ck-chip selector' + (o.v === cur ? ' is-selected' : '') + '" data-lbkey="' + key + '_' + o.v + '">' + o.l + '</div>');
+                    chip.on('hover:enter', function () { onPick(o.v); StorageManager.save(state); renderLive(key + '_' + o.v); });
+                    grp.find('.ck-chips').append(chip);
+                });
+                setup.append(grp);
+            }
+            chipGroup('Длительность раунда', [{ v: 30, l: '30 секунд' }, { v: 60, l: '1 минута' }, { v: 90, l: '1,5 минуты' }, { v: 120, l: '2 минуты' }, { v: 180, l: '3 минуты' }], cfg.duration, function (v) { cfg.duration = v; }, 'dur');
+            chipGroup('Раундов в кинобитве', [{ v: 3, l: '3' }, { v: 5, l: '5' }, { v: 7, l: '7' }, { v: 10, l: '10' }], cfg.rounds, function (v) {
+                cfg.rounds = v; if (live.phase === 'idle' || live.phase === 'final') { live.rounds = []; live.idx = 0; live.history = []; live.phase = 'idle'; }
+            }, 'rounds');
+            chipGroup('Откуда брать пары', [{ v: 'catalog', l: 'Каталог TMDB (по фильтрам настроек)' }, { v: 'winners', l: 'Мои победители' }], cfg.source, function (v) {
+                cfg.source = v; if (live.phase === 'idle' || live.phase === 'final') { live.rounds = []; live.idx = 0; live.history = []; live.phase = 'idle'; }
+            }, 'src');
+            chipGroup('Следующий раунд', [{ v: true, l: 'Автоматически через 15 с' }, { v: false, l: 'Вручную' }], cfg.autoNext, function (v) { cfg.autoNext = v; }, 'auto');
+            var resetFans = $('<div class="ck-btn ck-btn--danger ck-btn--sm selector" data-lbkey="resetfans">Сбросить XP фанатов</div>');
+            resetFans.on('hover:enter', function () { live.fans = {}; liveFansSave(); live.dirty = true; showToast('XP фанатов сброшен.'); });
+            setup.append($('<div class="ck-actions"></div>').append(resetFans));
+            setup.append(
+                '<div class="ck-lb-help">Чтобы голоса из TikTok попадали в игру, на компьютере стримера должен работать сервер <b>Cinema King LIVE</b>: скачайте папку <b>live-server</b> из репозитория ' +
+                '<b>github.com/fikus-sup4ik/CINEMA_KING.io</b>, запустите <b>start.bat</b> и укажите свой ник TikTok на странице http://localhost:8787. ' +
+                'Если Lampa открыта на другом устройстве, впишите здесь IP компьютера с сервером, например 192.168.0.10:8787. Без сервера работает только симуляция.</div>'
+            );
+            view.append(setup);
+
+            body.empty().append(view);
+
+            live.refs = {
+                arena: arena, fx: arena.find('.ck-lb-fx'), banner: arena.find('.ck-lb-banner'), vs: center.find('.ck-lb-vs'),
+                clock: center.find('.ck-lb-clock'), ring: center.find('.ck-lb-ring'), timer: center.find('.ck-lb-timer'), rush: center.find('.ck-lb-rush'),
+                side: { A: sideA, B: sideB }, tugA: view.find('.ck-lb-tug-a'), tugB: view.find('.ck-lb-tug-b'),
+                feed: view.find('.ck-lb-feed'), fans: view.find('.ck-lb-fans'), conn: head.find('.ck-lb-conn'), phaseShown: null
+            };
+            live.lastLeft = -1; live.dirty = true; live.fansAt = 0;
+            if (live.feedItems.length) {
+                live.refs.feed.empty();
+                for (var fi = 0; fi < live.feedItems.length; fi++) live.refs.feed.append($('<div class="ck-lb-feed-item"></div>').text(live.feedItems[fi]));
+            }
+            // восстанавливаем аватарки голосовавших при перерисовке
+            ['A', 'B'].forEach(function (s) {
+                var shown = 0;
+                for (var id in live.T.voters) {
+                    if (live.T.voters.hasOwnProperty(id) && live.T.voters[id].side === s && live.T[s].people[id] && shown < 7) { liveCrowd(s, live.T[s].people[id].user); shown++; }
+                }
+            });
+            arena.toggleClass('is-result', live.phase === 'result' || live.phase === 'final');
+
+            if (!live.tick) live.tick = setInterval(liveRenderTick, 100);
+            liveRenderTick();
+            if (!live.ws) liveConnect();
+            else liveSetConn(live.wsState, live.wsText);
+
+            var target = focusKey ? view.find('[data-lbkey="' + focusKey + '"]') : null;
+            if (!target || !target.length) target = view.find('[data-lbkey="start"]');
+            refreshFocus(target);
+        }
+
+        // ---------------------------------------------------------------------
         // ЭКРАН ОШИБКИ
         // ---------------------------------------------------------------------
 
@@ -4404,6 +5444,12 @@
                         state.roulette.streamMode = false;
                         StorageManager.save(state);
                         renderRoulette();
+                    } else if (activeTab === 'live' && state.live.streamMode) {
+                        state.live.streamMode = false;
+                        StorageManager.save(state);
+                        applyStreamClass();
+                        renderSignature();
+                        renderLive('stream');
                     } else if (activeTab === 'wizard' && wizardStep > 1) {
                         wizardStep -= 1;
                         renderWizard();
@@ -4434,6 +5480,8 @@
 
         this.destroy = function () {
             clearTimeout(toastTimer);
+            liveTeardown();
+            clearTimeout(live.resultTimer);
             stopRouletteAnimation();
             backdropMgr.destroy();
             shell.off('wheel.ck touchstart.ckaudio mousedown.ckaudio keydown.ckaudio');

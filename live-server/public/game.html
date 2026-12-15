@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Рейд на Боса — оверлей</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; font-family: "Segoe UI", system-ui, sans-serif; }
+  body { display: flex; align-items: center; justify-content: center; }
+  body.bg-green { background: #00ff00; }
+  body.bg-dark { background: radial-gradient(ellipse at 50% 30%, #2b2f5c, #0b0c1a 70%); }
+  canvas { display: block; }
+  #status { position: fixed; left: 8px; top: 6px; font-size: 12px; color: #fff; background: rgba(0,0,0,.45); padding: 3px 8px; border-radius: 8px; opacity: .55; }
+  #status[data-state="live"] { color: #7dffb0; }
+  #status[data-state="error"] { color: #ff9a9a; }
+  body.clean #status { display: none; }
+  #sim { position: fixed; right: 10px; top: 10px; display: none; flex-direction: column; gap: 6px; background: rgba(10,12,30,.85); padding: 10px; border-radius: 12px; z-index: 5; }
+  #sim.show { display: flex; }
+  #sim b { color: #ffd34d; font-size: 14px; text-align: center; }
+  #sim button { font: 600 14px "Segoe UI", sans-serif; padding: 7px 12px; border: 0; border-radius: 8px; cursor: pointer; background: #2d3266; color: #fff; text-align: left; }
+  #sim button:hover { background: #4450a8; }
+  #sim small { color: #aab; font-size: 11px; text-align: center; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="status">…</div>
+<div id="sim">
+  <b>Симуляція</b>
+  <button data-sim="comment">1 💬 Коментар</button>
+  <button data-sim="like">2 ❤️ Лайки</button>
+  <button data-sim="giftSmall">3 🌹 Малий подарунок</button>
+  <button data-sim="giftMid">4 🍩 Середній подарунок</button>
+  <button data-sim="giftBig">5 🦁 Великий подарунок</button>
+  <button data-sim="share">6 ↗️ Поширення</button>
+  <button data-sim="follow">7 ➕ Підписка</button>
+  <button data-sim="subscribe">8 👑 Суперфан</button>
+  <button data-sim="join">9 👋 Зайшов глядач</button>
+  <button data-sim="storm">0 🌪️ Шквал подій</button>
+  <small>H — сховати · R — скинути гру</small>
+</div>
+<script>if (new URLSearchParams(location.search).get('clean') === '1') document.body.classList.add('clean');</script>
+<script src="sim.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

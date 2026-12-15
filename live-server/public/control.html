@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Ігри для TikTok Live — панель стрімера</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px "Segoe UI", system-ui, sans-serif; background: #12142a; color: #e8eaff; }
+  main { display: grid; grid-template-columns: 420px 1fr; gap: 20px; padding: 20px; min-height: 100vh; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 18px 0 8px; color: #ffd34d; }
+  .card { background: #1c1f3d; border-radius: 14px; padding: 16px; }
+  label { display: block; margin: 10px 0 4px; color: #aab; font-size: 13px; }
+  input, select, textarea { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #39407a; background: #0f1126; color: #fff; font-size: 15px; }
+  button { padding: 10px 14px; border: 0; border-radius: 8px; background: #3a43a0; color: #fff; font-size: 14px; cursor: pointer; font-weight: 600; }
+  button:hover { background: #4d58c8; } button.go { background: #e8335f; } button.go:hover { background: #ff4a75; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  #status { margin-top: 12px; padding: 10px; border-radius: 8px; background: #0f1126; }
+  #status[data-state="live"] { color: #7dffb0; } #status[data-state="error"] { color: #ff9a9a; } #status[data-state="connecting"] { color: #ffd34d; }
+  .sim button { flex: 1 1 45%; text-align: left; }
+  code { background: #0f1126; padding: 2px 6px; border-radius: 5px; user-select: all; }
+  .links div { margin: 6px 0; }
+  .preview { display: flex; align-items: center; justify-content: center; background: repeating-conic-gradient(#222 0 25%, #2a2a2a 0 50%) 0 0/24px 24px; border-radius: 14px; overflow: hidden; }
+  iframe { border: 0; width: 100%; height: calc(100vh - 40px); }
+  .hint { color: #8a90c0; font-size: 13px; }
+  #log { height: 120px; overflow: auto; font-size: 12px; background: #0f1126; border-radius: 8px; padding: 8px; color: #aab; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <div class="card">
+      <h1>🎮 Ігри для TikTok Live</h1>
+      <div class="hint">Кінобитва з аудиторією та Рейд на Боса: глядачі грають коментарями, лайками, подарунками й репостами.</div>
+
+      <h2>1. Підключення до стріму</h2>
+      <label>Ваш TikTok-нікнейм або посилання на live</label>
+      <input id="user" placeholder="@nickname або https://www.tiktok.com/@nickname/live">
+      <label>Джерело подій</label>
+      <select id="source">
+        <option value="tiktok">Напряму з TikTok (tiktok-live-connector)</option>
+        <option value="tikfinity">Через TikFinity (якщо він у вас запущений)</option>
+      </select>
+      <details style="margin-top:8px"><summary class="hint">Додатково: ключ Euler Stream (необов'язково)</summary>
+        <label>API-ключ eulerstream.com — допомагає, якщо підключення падає через ліміти</label>
+        <input id="key" placeholder="залиште порожнім, якщо не потрібно">
+      </details>
+      <div class="row"><button class="go" id="connect">Підключити</button><button id="disconnect">Відключити</button></div>
+      <div id="status">…</div>
+      <div class="hint" style="margin-top:6px">Підключення працює лише коли ви <b>вже в ефірі</b>. Без ефіру — тестуйте кнопками нижче.</div>
+
+      <h2>Гра</h2>
+      <select id="game">
+        <option value="kinobitva">🎬 Кінобитва з аудиторією</option>
+        <option value="game">⚔️ Рейд на Боса</option>
+      </select>
+
+      <h2>2. Симуляція (без живого стріму)</h2>
+      <div class="row sim">
+        <button data-sim="voteA">💬 Голос «А»</button><button data-sim="voteB">💬 Голос «Б»</button>
+        <button data-sim="comment">💬 Коментар</button><button data-sim="like">❤️ Лайки</button>
+        <button data-sim="giftSmall">🌹 Малий подарунок</button><button data-sim="giftMid">🍩 Середній</button>
+        <button data-sim="giftBig">🦁 Великий подарунок</button><button data-sim="share">↗️ Поширення</button>
+        <button data-sim="follow">➕ Підписка</button><button data-sim="subscribe">👑 Суперфан</button>
+        <button data-sim="join">👋 Зайшов</button><button data-sim="storm">🌪️ Шквал</button>
+      </div>
+      <div id="kinoBox">
+      <h2>3. Кінобитва: фільми та раунди</h2>
+      <label>Кожен рядок — один раунд: <code>Фільм А | Фільм Б</code>. Можна додати посилання на постери: <code>А | Б | url-постера-А | url-постера-Б</code></label>
+      <textarea id="rounds" rows="7"></textarea>
+      <div class="row" style="align-items:center">
+        <label style="margin:0">Раунд, секунд:</label><input id="dur" type="number" min="15" max="600" style="width:90px">
+        <label style="margin:0"><input id="auto" type="checkbox" style="width:auto"> автоматично наступний раунд</label>
+      </div>
+      <div class="row"><button id="saveKino">💾 Зберегти фільми</button></div>
+      <label>🎞 TMDb API key — постери, рік і рейтинг підтягнуться автоматично за назвою (як отримати ключ — див. ІНСТРУКЦІЯ.md)</label>
+      <div class="row" style="margin-top:0"><input id="tmdb" type="password" placeholder="API Key (v3) або Read Access Token (v4)" style="flex:1;width:auto"><button id="saveTmdb">Зберегти ключ</button></div>
+      <div id="tmdbStatus" class="hint" style="margin-top:6px">…</div>
+      <div class="row">
+        <button class="go" data-cmd="kino:start">▶ Старт / наступний</button><button data-cmd="kino:pause">⏸ Пауза</button>
+        <button data-cmd="kino:end">⏹ Завершити раунд</button><button data-cmd="kino:restart">🔄 З першого раунду</button>
+        <button data-cmd="kino:resetxp">🧹 Скинути XP фанів</button>
+      </div>
+      </div>
+      <div id="bossBox">
+      <h2>3. Керування грою</h2>
+      <div class="row"><button data-cmd="reset">🔄 Нова гра</button><button data-cmd="nextBoss">⏭ Добити боса</button><button data-cmd="toggleSim">🎛 Панель симуляції в оверлеї</button></div>
+      </div>
+
+      <h2>4. Посилання для OBS / TikTok LIVE Studio</h2>
+      <div class="links hint" id="links"></div>
+      <div id="log"></div>
+    </div>
+  </div>
+  <div class="preview card" style="padding:0"><iframe id="pv" src="kinobitva.html?bg=dark"></iframe></div>
+</main>
+<script src="sim.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const base = location.origin;
+function showGame() {
+  const g = $('#game').value; localStorage.setItem('cp_game', g);
+  $('#kinoBox').style.display = g === 'kinobitva' ? '' : 'none';
+  $('#bossBox').style.display = g === 'game' ? '' : 'none';
+  $('#pv').src = g + '.html?bg=dark';
+  $('#links').innerHTML = [
+    ['Вертикально 1080×1920', `/${g}.html?clean=1`],
+    ['Горизонтально 1920×1080', `/${g}.html?layout=landscape&clean=1`],
+    ['Хромакей (зелений фон)', `/${g}.html?bg=green&clean=1`],
+  ].map(([t, u]) => `<div>${t}:<br><code>${base}${u}</code></div>`).join('');
+}
+$('#game').value = localStorage.getItem('cp_game') || 'kinobitva';
+$('#game').onchange = showGame; showGame();
+const defaultRounds = 'Інтерстеллар | Початок\nМатриця | Термінатор 2\nТитанік | Аватар\nШрек | Король Лев\nГаррі Поттер | Володар перснів';
+$('#rounds').value = defaultRounds; $('#dur').value = 60; $('#auto').checked = true;
+function fillKino(k) {
+  $('#rounds').value = k.rounds.map(r => [r.a, r.b, r.aImg, r.bImg].filter((x, i) => i < 2 || x).join(' | ')).join('\n');
+  $('#dur').value = k.duration; $('#auto').checked = !!k.autoNext;
+}
+$('#saveTmdb').onclick = () => { send({ type: 'tmdbKey', key: $('#tmdb').value }); $('#tmdb').value = ''; };
+$('#saveKino').onclick = () => {
+  const rounds = $('#rounds').value.split('\n').map(l => l.split('|').map(x => x.trim())).filter(p => p[0] && p[1]).map(p => ({ a: p[0], b: p[1], aImg: p[2] || '', bImg: p[3] || '' }));
+  if (!rounds.length) return alert('Додайте хоча б один рядок «Фільм А | Фільм Б»');
+  send({ type: 'kinoConfig', kino: { rounds, duration: Number($('#dur').value) || 60, autoNext: $('#auto').checked } });
+  log('Фільми збережено: ' + rounds.length + ' раунд(ів)');
+};
+
+let ws;
+function log(t) { const d = document.createElement('div'); d.textContent = new Date().toLocaleTimeString() + '  ' + t; $('#log').prepend(d); while ($('#log').children.length > 80) $('#log').lastChild.remove(); }
+function connectWs() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'status') { $('#status').textContent = m.text; $('#status').dataset.state = m.state; }
+    else if (m.type === 'config') { if (m.config.hasTmdb) $('#tmdb').placeholder = 'ключ TMDb збережено'; if (!$('#user').value) $('#user').value = m.config.username || ''; $('#source').value = m.config.source; if (m.config.hasKey) $('#key').placeholder = 'ключ збережено'; }
+    else if (m.type === 'kinoConfig') fillKino(m.kino);
+    else if (m.type === 'tmdbStatus') { const el = $('#tmdbStatus'); el.textContent = m.text; el.style.color = m.state === 'ok' ? '#7dffb0' : m.state === 'error' ? '#ff9a9a' : ''; }
+    else if (m.type === 'event') { const ev = m.ev; log(`${ev.simulated ? '[тест] ' : ''}${ev.kind} ${ev.user ? ev.user.name : ''} ${ev.gift ? ev.gift.name + ' x' + ev.gift.count + ' (' + ev.gift.diamonds + '💎)' : ev.count ?? ev.text ?? ''}`); }
+  };
+  ws.onclose = () => { $('#status').textContent = 'Сервер не запущено. Запустіть start.bat'; $('#status').dataset.state = 'error'; setTimeout(connectWs, 2000); };
+}
+connectWs();
+const send = m => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
+$('#connect').onclick = () => send({ type: 'connect', username: $('#user').value, source: $('#source').value, eulerApiKey: $('#key').value });
+$('#disconnect').onclick = () => send({ type: 'disconnect' });
+function sim(kind) { send({ type: 'simulate', ev: Sim[kind]() }); }
+document.querySelectorAll('[data-sim]').forEach(b => b.onclick = () => {
+  const k = b.dataset.sim;
+  if (k === 'storm') { for (let i = 0; i < 40; i++) setTimeout(() => sim(['comment', 'like', 'like', 'like', 'giftSmall', 'giftMid', 'share', 'follow'][i % 8]), i * 150); }
+  else sim(k);
+});
+document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => send({ type: 'command', cmd: b.dataset.cmd }));
+</script>
+</body>
+</html>
