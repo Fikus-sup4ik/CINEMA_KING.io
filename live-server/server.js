@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const WebSocket = require('ws');
 const { TikTokLiveConnection, WebcastEvent, ControlEvent } = require('tiktok-live-connector');
+const { startTelegram } = require('./telegram');
 
 const PORT = Number(process.env.PORT) || 8787;
 const PUBLIC = path.join(__dirname, 'public');
@@ -43,8 +44,10 @@ function setStatus(state, text) {
   status = { state, text, username: config.username, source: config.source };
   console.log(`[статус] ${state}: ${text}`);
   broadcast({ type: 'status', ...status });
+  if (bot) bot.onStatus(status);
 }
 function emitGame(ev) { broadcast({ type: 'event', ev }); }
+let bot = null;
 
 wss.on('connection', ws => {
   ws.send(JSON.stringify({ type: 'status', ...status }));
@@ -79,6 +82,11 @@ wss.on('connection', ws => {
       testTmdb().then(resolveKino);
     } else if (m.type === 'command') {
       broadcast({ type: 'command', cmd: m.cmd });
+    } else if (m.type === 'kinoResult' && bot) {
+      // Результат раунду з плагіна Cinema King → сповіщення в Telegram
+      const t = s => String(s || '').replace(/[&<>]/g, '').slice(0, 80);
+      bot.notify(m.win ? `👑 Раунд ${Number(m.round) || ''}: переміг <b>${t(m.win)}</b> (${Number(m.pw) || 0} : ${Number(m.pl) || 0})${m.mvp ? `\nMVP: ${t(m.mvp)}` : ''}`
+        : `🤝 Раунд ${Number(m.round) || ''}: нічия — ${t(m.a)} = ${t(m.b)}`);
     }
   });
 });
@@ -324,4 +332,14 @@ server.listen(PORT, () => {
   console.log(`Горизонтально:     http://localhost:${PORT}/game.html?layout=landscape   (1920x1080)\n`);
   if (config.username || config.source === 'tikfinity') connect();
   if (config.tmdbKey) testTmdb().then(resolveKino);
+  bot = startTelegram({
+    config, saveConfig,
+    getStatus: () => status,
+    clientsCount: () => [...wss.clients].filter(c => c.readyState === WebSocket.OPEN).length,
+    connect: nick => { config.username = cleanUsername(nick); config.source = 'tiktok'; saveConfig(); connect(); },
+    disconnect: () => { disconnectAll(); setStatus('idle', 'Відключено'); },
+    command: cmd => broadcast({ type: 'command', cmd }),
+    simulate: ev => emitGame({ ...ev, simulated: true }),
+  });
+  if (bot) console.log('Telegram-бот: керування з телефону (доступ за паролем)\n');
 });

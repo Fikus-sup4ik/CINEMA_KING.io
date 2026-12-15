@@ -4993,6 +4993,14 @@
             liveFansSave();
             live.history.push({ a: liveFilm('A'), b: liveFilm('B'), win: win, pa: a, pb: b });
             live.lastWin = win;
+            if (live.ws && live.ws.readyState === 1) {
+                var mvp = null;
+                if (win) for (var pid in live.T[win].people) if (live.T[win].people.hasOwnProperty(pid) && (!mvp || live.T[win].people[pid].contrib > mvp.contrib)) mvp = live.T[win].people[pid];
+                try {
+                    live.ws.send(JSON.stringify({ type: 'kinoResult', round: live.idx + 1, win: win ? liveTitle(win) : '', pw: win ? live.T[win].points : a, pl: win ? live.T[liveOther(win)].points : b,
+                        a: liveTitle('A'), b: liveTitle('B'), mvp: mvp ? mvp.user.name : '' }));
+                } catch (e) {}
+            }
             renderLive('next');
             if (win) setTimeout(function () { liveCannons(2.5); }, 700);
             if (state.live.autoNext) {
