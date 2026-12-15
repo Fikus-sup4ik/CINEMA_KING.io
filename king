@@ -526,6 +526,7 @@
             live: {
                 server: '127.0.0.1:8787',
                 key: '',
+                unlocked: false,
                 duration: 60,
                 rounds: 5,
                 source: 'catalog',
@@ -678,6 +679,7 @@
                     if (['catalog', 'winners'].indexOf(raw.live.source) !== -1) def.live.source = raw.live.source;
                     if (raw.live.autoNext !== undefined) def.live.autoNext = !!raw.live.autoNext;
                     def.live.streamMode = !!raw.live.streamMode;
+                    def.live.unlocked = !!raw.live.unlocked;
                 }
                 if (raw.signature && typeof raw.signature === 'object') {
                     if (raw.signature.enabled !== undefined) def.signature.enabled = !!raw.signature.enabled;
@@ -1892,6 +1894,8 @@
         var backdropMgr = BackdropManager(bgStage, function () { return state; });
 
         var activeTab = 'home';
+        var supportTaps = 0;
+        var supportTapLast = 0;
         var lastFocused = null;
         var toastTimer = null;
 
@@ -2073,13 +2077,14 @@
                 { id: 'koth', label: 'Царь горы' },
                 { id: 'roulette', label: 'Кино-рулетка' },
                 { id: 'quiz', label: 'Угадай кадр' },
-                { id: 'live', label: 'Кинобитва LIVE' },
                 { id: 'wizard', label: 'Подобрать под мой вкус' },
                 { id: 'recs', label: 'Рекомендации' },
                 { id: 'winners', label: 'Мои победители' },
                 { id: 'taste', label: 'Мой вкус' },
                 { id: 'settings', label: 'Настройки' }
             ];
+            // Секретный режим: появляется после трёх нажатий «Поддержать автора»
+            if (state.live && state.live.unlocked) tabs.splice(5, 0, { id: 'live', label: 'Кинобитва LIVE' });
 
             var crownSvg = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h20L20 7l-5 4-3-6-3 6-5-4-2 11z"/></svg>';
             var heartSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="#ffffff" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
@@ -2088,6 +2093,17 @@
 
             var supportBadgeBtn = $('<div class="ck-brand-support selector' + (activeTab === 'support' ? ' is-active' : '') + '"><span class="ck-brand-support-ico">' + heartSvg + '</span><span class="ck-brand-support-text">Поддержать автора</span></div>');
             supportBadgeBtn.on('hover:enter click', function () {
+                var nowMs = Date.now();
+                if (nowMs - supportTapLast < 450) return; // один клик = одно нажатие (hover:enter + click)
+                if (nowMs - supportTapLast > 20000) supportTaps = 0;
+                supportTapLast = nowMs;
+                supportTaps += 1;
+                if (supportTaps >= 3 && !state.live.unlocked) {
+                    supportTaps = 0;
+                    state.live.unlocked = true;
+                    StorageManager.save(state);
+                    showToast('🎬 Секретный режим открыт: «Кинобитва LIVE»');
+                }
                 switchTab('support');
             });
 
@@ -2135,7 +2151,7 @@
             else if (tabId === 'koth') renderKoth();
             else if (tabId === 'roulette') renderRoulette();
             else if (tabId === 'quiz') renderQuiz();
-            else if (tabId === 'live') renderLive();
+            else if (tabId === 'live') { if (state.live.unlocked) renderLive(); else switchTab('home'); }
             else if (tabId === 'wizard') renderWizard();
             else if (tabId === 'recs') renderRecs();
             else if (tabId === 'winners') renderWinners();
@@ -2201,7 +2217,9 @@
                 switchTab('live');
             });
 
-            hero.find('.ck-actions').append(startBtn).append(rouletteBtn).append(quizBtn).append(liveBtn).append(wizardBtn);
+            hero.find('.ck-actions').append(startBtn).append(rouletteBtn).append(quizBtn);
+            if (state.live.unlocked) hero.find('.ck-actions').append(liveBtn);
+            hero.find('.ck-actions').append(wizardBtn);
 
             var kpi = $(
                 '<div class="ck-kpi-grid">' +
